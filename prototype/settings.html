@@ -302,7 +302,10 @@
     initHighlight();
   }
 
-  backfill();
+  // 先从后端取回已保存的学习偏好，再回填表单（后端没启动时用演示数据）
+  window.API.loadProfile().then(function () {
+    backfill();
+  });
 })();
 
 /* ===== 兴趣话题标签：自问自答记录 + 图片追问（AI 部分为演示内容） ===== */

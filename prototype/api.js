@@ -1,41 +1,144 @@
-/* api.js —— API 桩层。签名与延迟模拟真实接口，将来把实现换成 fetch 即可接后端。
-   注释里的路径对应《项目框架文档》§8 的 API 契约（/v1/...）。 */
+/* api.js —— API 层。页面只调用 API.*，不直接请求后端。
+   数据源开关决定数据从哪里来：
+     "auto"（默认）先请求后端（/api/...），后端没启动或请求失败时改用演示数据；
+     "demo" 完全不请求后端，只用 mock.js 里的演示数据。
+   已接后端的函数：fetchDeck、submitReview、updateProfile、fetchArticles、fetchArticle。
+   其余函数仍是演示数据或浏览器本地存储，等后端有了对应接口再接。 */
+
+var DATA_SOURCE = "auto";
 
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-// GET /v1/deck?date= → { date, newWords[], reviewWords[] }
-async function fetchDeck(date) {
-  await delay(400);
-  // TODO: replace with fetch(`/v1/deck?date=${date}`)
-  const d = window.DB.deck;
-  if (date === d.date) return { code: 0, data: d };
-  return { code: 0, data: d };
+async function request(path, options) {
+  var res = await fetch(path, options);
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  return res.json();
 }
 
-// POST /v1/reviews { word_id, rating } → { next_due, remaining }
+// 请求后端并转换成页面原本的结构；失败时在控制台输出一条提示，改用 fallback() 返回演示数据
+async function fromBackend(path, convert, fallback, options) {
+  if (DATA_SOURCE === "demo") return fallback();
+  try {
+    return { code: 0, data: convert(await request(path, options)) };
+  } catch (err) {
+    console.warn("[api.js] 后端不可用，以下改用演示数据：" + path + "（" + (err.message || err) + "）");
+    return fallback();
+  }
+}
+
+// 后端的学习偏好（考试、行业、兴趣、每日新词），保存时整体提交，缺的字段保持原值
+var profile = null;
+
+// GET /api/state → 取出学习偏好，写回 DB.user 供页面回填表单
+async function loadProfile() {
+  if (DATA_SOURCE !== "demo") {
+    try {
+      var u = (await request("/api/state")).user || {};
+      profile = { exam: u.exam, industry: u.industry, interests: u.interests, daily_new: u.daily_new };
+      window.DB.user.exam = u.exam;
+      window.DB.user.dailyNew = u.daily_new;
+      window.DB.user.interests = String(u.interests || "").split(",").filter(Boolean);
+    } catch (err) {
+      console.warn("[api.js] 后端不可用，学习偏好使用演示数据：（" + (err.message || err) + "）");
+    }
+  }
+  return window.DB.user;
+}
+
+function localDate() {
+  var d = new Date();
+  var p = function (n) { return (n < 10 ? "0" : "") + n; };
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+}
+
+// 数据库里的卡片 → 页面用的词条（数据库没有例句，example 暂为空）
+function convertCard(card) {
+  return {
+    id: card.id,
+    head: card.head,
+    phonetic: card.phonetic || "",
+    pos: card.pos || "",
+    meaning: card.meaning || "",
+    example: card.example || "",
+    state: card.state,
+    due: card.due,
+  };
+}
+
+// 数据库里的文章 → 页面用的文章（正文按空行拆成段落，页面按 hits 高亮）
+function convertArticle(article) {
+  var hits = article.hits || [];
+  return {
+    id: article.id,
+    title: article.title,
+    source: article.source,
+    category: article.category,
+    wordcount: article.wordcount,
+    difficulty: article.difficulty || "",
+    published: (article.published || article.fetched_at || "").slice(0, 10),
+    hits: hits,
+    reasons: article.reasons && article.reasons.length ? article.reasons : ["命中近期所学 " + hits.length + " 个词"],
+    paragraphs: String(article.content || "").split(/\n\s*\n/).map(function (s) { return s.trim(); }).filter(Boolean),
+  };
+}
+
+// GET /api/deck → { date, newWords[], reviewWords[] }
+async function fetchDeck(date) {
+  var fallback = async function () {
+    await delay(400);
+    return { code: 0, data: window.DB.deck };
+  };
+  return fromBackend("/api/deck", function (data) {
+    var cards = (data.deck || []).map(convertCard);
+    var isNew = function (i) { return data.deck[i].state === "new"; };
+    var deck = {
+      date: localDate(),
+      newWords: cards.filter(function (c, i) { return isNew(i); }),
+      reviewWords: cards.filter(function (c, i) { return !isNew(i); }),
+    };
+    window.DB.deck = deck;   // 阅读页的命中词释义浮层从这里查词
+    return deck;
+  }, fallback);
+}
+
+// POST /api/review { word_id, rating } → { next_due, interval, stability }
 // rating: 1 忘了 / 2 想不起 / 3 模糊 / 4 认识（FSRS 四档）
 async function submitReview(wordId, rating) {
-  await delay(500);
-  // TODO: replace with fetch('/v1/reviews', { method:'POST', body: { word_id: wordId, rating, request_id } })
-  const gapDays = { 1: 0, 2: 1, 3: 3, 4: 7 }[rating];
-  return { code: 0, data: { word_id: wordId, next_due_days: gapDays } };
+  var fallback = async function () {
+    await delay(500);
+    var gapDays = { 1: 0, 2: 1, 3: 3, 4: 7 }[rating];
+    return { code: 0, data: { word_id: wordId, next_due_days: gapDays } };
+  };
+  return fromBackend("/api/review", function (data) {
+    return { word_id: wordId, next_due_days: data.interval, next_due: data.next_due };
+  }, fallback, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ word_id: wordId, rating: rating }),
+  });
 }
 
-// GET /v1/articles?limit=6 → 每条带 hits[] 与 reasons[]
+// GET /api/articles → 每条带 hits[] 与 reasons[]
 async function fetchArticles() {
-  await delay(400);
-  // TODO: replace with fetch('/v1/articles?limit=6')
-  return { code: 0, data: window.DB.articles };
+  var fallback = async function () {
+    await delay(400);
+    return { code: 0, data: window.DB.articles };
+  };
+  return fromBackend("/api/articles", function (data) {
+    return (data.articles || []).map(convertArticle);
+  }, fallback);
 }
 
-// GET /v1/articles/{id} → 正文（前端按 hits[] 高亮命中词）
+// GET /api/article/{id} → 正文（前端按 hits[] 高亮命中词）
 async function fetchArticle(id) {
-  await delay(300);
-  // TODO: replace with fetch(`/v1/articles/${id}`)
-  const article = window.DB.articles.find((a) => a.id === Number(id));
-  return article ? { code: 0, data: article } : { code: 404, message: "文章不存在" };
+  var fallback = async function () {
+    await delay(300);
+    var article = window.DB.articles.find((a) => a.id === Number(id));
+    return article ? { code: 0, data: article } : { code: 404, message: "文章不存在" };
+  };
+  return fromBackend("/api/article/" + Number(id), convertArticle, fallback);
 }
 
 // GET /v1/articles/{id}/exercises → 四类练习
@@ -62,16 +165,36 @@ async function fetchStats() {
   return { code: 0, data: window.DB.stats };
 }
 
-// PATCH /v1/me/profile { exam, industry, interests, daily_new }
+// POST /api/profile { exam, industry, interests, daily_new } → { ok }
 async function updateProfile(patch) {
-  await delay(600);
-  // TODO: replace with fetch('/v1/me/profile', { method:'PATCH', body: patch })
-  Object.assign(window.DB.user, patch);
-  return { code: 0, data: window.DB.user };
+  var save = async function () {
+    Object.assign(window.DB.user, patch);
+    return { code: 0, data: window.DB.user };
+  };
+  if (DATA_SOURCE === "demo") {
+    await delay(600);
+    return save();
+  }
+  var payload = Object.assign({}, profile || {}, patch, {
+    interests: Array.isArray(patch.interests) ? patch.interests.join(",") : patch.interests,
+  });
+  try {
+    await request("/api/profile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    profile = { exam: payload.exam, industry: payload.industry, interests: payload.interests, daily_new: payload.daily_new };
+  } catch (err) {
+    console.warn("[api.js] 后端不可用，学习偏好只保存在本次浏览中：（" + (err.message || err) + "）");
+  }
+  return save();
 }
 
 window.API = {
   delay,
+  DATA_SOURCE,
+  loadProfile,
   fetchDeck,
   submitReview,
   fetchArticles,
