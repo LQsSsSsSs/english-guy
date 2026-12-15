@@ -18,10 +18,11 @@
 <main class="app-content">
   <div class="page-inner">
 
+    <span class="eyebrow reveal">Today's Picks</span>
     <h1 class="page-title reveal" style="animation-delay:0ms">推荐阅读</h1>
     <p class="page-sub reveal" style="animation-delay:60ms">按你最近背的词和兴趣挑选，点击文章即可阅读并做配套的读听说练习。</p>
 
-    <div class="grid" id="articleList" style="gap:16px"></div>
+    <div class="grid" id="articleList" style="gap:0"></div>
 
     <div class="empty-state card" id="emptyState" hidden>
       <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>
@@ -52,10 +53,11 @@
     var html = "";
     for (var i = 0; i < 3; i++) {
       html +=
-        '<div class="card reveal" style="animation-delay:' + (120 + i * 60) + 'ms; opacity:.6">' +
-          '<div style="height:20px; width:60%; background:var(--surface-2); border-radius:var(--radius-sm); margin-bottom:12px"></div>' +
-          '<div style="height:14px; width:40%; background:var(--surface-2); border-radius:var(--radius-sm); margin-bottom:16px"></div>' +
-          '<div style="height:14px; width:90%; background:var(--surface-2); border-radius:var(--radius-sm)"></div>' +
+        '<div class="entry reveal" style="animation-delay:' + (120 + i * 60) + 'ms; opacity:.6">' +
+          '<div class="entry-no">' + (i + 1) + '</div>' +
+          '<div><div style="height:28px; width:70%; background:var(--surface-2); margin-bottom:14px"></div>' +
+          '<div style="height:14px; width:40%; background:var(--surface-2); margin-bottom:18px"></div>' +
+          '<div style="height:14px; width:90%; background:var(--surface-2)"></div></div>' +
         '</div>';
     }
     $("articleList").innerHTML = html;
@@ -70,19 +72,23 @@
       var reasons = a.reasons.map(function (r) {
         return '<span class="tag">' + esc(r) + '</span>';
       }).join(" ");
+      var no = (i + 1 < 10 ? "0" : "") + (i + 1);
 
       html +=
-        '<article class="card clickable reveal" style="animation-delay:' + (120 + i * 60) + 'ms" role="link" tabindex="0" data-id="' + a.id + '">' +
-          '<h3>' + esc(a.title) + '</h3>' +
-          '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:13px; color:var(--text-sub); margin-bottom:12px">' +
-            '<span>' + esc(a.source) + '</span><span>·</span>' +
-            '<span>' + fmtDate(a.published) + '</span><span>·</span>' +
-            '<span>' + a.wordcount + ' 词</span>' +
-            '<span class="tag tag-primary">' + esc(a.difficulty) + '</span>' +
-            '<span class="tag">' + esc(a.category) + '</span>' +
+        '<article class="entry reveal" style="animation-delay:' + (120 + i * 60) + 'ms" role="link" tabindex="0" data-id="' + a.id + '">' +
+          '<div class="entry-no">' + no + '</div>' +
+          '<div>' +
+            '<h3 class="entry-title">' + esc(a.title) + '</h3>' +
+            '<div class="entry-meta">' +
+              '<span>' + esc(a.source) + '</span>' +
+              '<span>' + fmtDate(a.published) + '</span>' +
+              '<span>' + a.wordcount + ' words</span>' +
+              '<span class="tag tag-primary">' + esc(a.difficulty) + '</span>' +
+              '<span class="tag">' + esc(a.category) + '</span>' +
+            '</div>' +
+            '<div class="entry-hits">命中词：' + hits + '</div>' +
+            '<div class="entry-reasons">' + reasons + '</div>' +
           '</div>' +
-          '<div style="font-size:13px; color:var(--text-sub); margin-bottom:12px; line-height:2">命中词：' + hits + '</div>' +
-          '<div style="display:flex; gap:6px; flex-wrap:wrap">' + reasons + '</div>' +
         '</article>';
     });
     $("articleList").innerHTML = html;

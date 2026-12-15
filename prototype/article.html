@@ -62,14 +62,14 @@
   // ---------- 骨架 / 空态 ----------
   function renderSkeleton() {
     root.innerHTML =
-      '<div class="grid grid-2">' +
-        '<div class="card reveal"><div style="height:28px;background:var(--surface-2);border-radius:6px;margin-bottom:16px;width:70%"></div>' +
-          '<div style="height:14px;background:var(--surface-2);border-radius:6px;margin-bottom:12px"></div>' +
-          '<div style="height:14px;background:var(--surface-2);border-radius:6px;margin-bottom:12px;width:90%"></div>' +
-          '<div style="height:14px;background:var(--surface-2);border-radius:6px;width:50%"></div></div>' +
-        '<div class="card reveal" style="animation-delay:80ms"><div style="height:20px;background:var(--surface-2);border-radius:6px;margin-bottom:16px;width:40%"></div>' +
-          '<div style="height:40px;background:var(--surface-2);border-radius:10px;margin-bottom:12px"></div>' +
-          '<div style="height:40px;background:var(--surface-2);border-radius:10px"></div></div>' +
+      '<div class="grid reader-grid">' +
+        '<div class="card reveal"><div style="height:28px;background:var(--surface-2);margin-bottom:16px;width:70%"></div>' +
+          '<div style="height:14px;background:var(--surface-2);margin-bottom:12px"></div>' +
+          '<div style="height:14px;background:var(--surface-2);margin-bottom:12px;width:90%"></div>' +
+          '<div style="height:14px;background:var(--surface-2);width:50%"></div></div>' +
+        '<div class="card reveal" style="animation-delay:80ms"><div style="height:20px;background:var(--surface-2);margin-bottom:16px;width:40%"></div>' +
+          '<div style="height:40px;background:var(--surface-2);margin-bottom:12px"></div>' +
+          '<div style="height:40px;background:var(--surface-2)"></div></div>' +
       "</div>";
   }
 
@@ -110,8 +110,7 @@
       ? '<div style="font-family:var(--font-display);font-size:22px;font-weight:700;margin-bottom:4px">' + esc(entry.head) + "</div>" +
         '<div style="color:var(--text-sub);font-size:13px;margin-bottom:10px">' + esc(entry.phonetic) + " · " + esc(entry.pos) + "</div>" +
         '<div style="margin-bottom:12px">' + esc(entry.meaning) + "</div>" +
-        '<div style="background:var(--surface-2);border-radius:var(--radius-sm);padding:10px 12px;font-size:14px;color:var(--text-sub)">' + esc(entry.example) + "</div>"
-      : '<div style="color:var(--text-sub)">演示词条未收录：' + esc(word) + "</div>";
+        '<div style="background:var(--surface-2);padding:10px 12px;font-size:14px;color:var(--text-sub)">' + esc(entry.example) + "</div>" : '<div style="color:var(--text-sub)">演示词条未收录：' + esc(word) + "</div>";
     var modal = document.createElement("div");
     modal.id = "word-modal";
     modal.style.cssText = "position:fixed;inset:0;background:rgba(31,41,51,.35);display:flex;align-items:center;justify-content:center;z-index:50;padding:24px";
@@ -156,11 +155,12 @@
         '<div class="card reveal empty-state">' + icon("book") + "<p>这篇文章的练习还在生成中</p></div>";
       return;
     }
-    var html = '<h3 style="font-family:var(--font-display);font-size:20px;margin-bottom:16px">配套练习</h3>';
+    var html = '<h3 class="panel-title">配套练习</h3>';
     list.forEach(function (ex, i) {
       var g = globalIndexOf(ex);
-      html += '<div class="card reveal" style="margin-bottom:16px;animation-delay:' + (i * 80 + 160) + 'ms" data-ex="' + i + '">';
-      html += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><span class="tag tag-primary">' + esc(ex.title) + "</span></div>";
+      var no = (i + 1 < 10 ? "0" : "") + (i + 1);
+      html += '<div class="card reveal" style="animation-delay:' + (i * 80 + 160) + 'ms" data-ex="' + i + '">';
+      html += '<div class="ex-head"><span class="ex-no">' + no + '</span><span class="tag tag-primary">' + esc(ex.title) + "</span></div>";
       html += '<div style="margin-bottom:14px">' + esc(ex.stem || ex.sentence) + "</div>";
       if (ex.type === "speaking") {
         html +=
@@ -169,10 +169,10 @@
       } else {
         html += '<div class="opt-group" style="display:flex;flex-wrap:wrap;gap:8px">';
         (ex.options || []).forEach(function (opt, oi) {
-          html += '<button class="btn opt-btn" data-ex="' + i + '" data-oi="' + oi + '" style="background:var(--surface-2);color:var(--text);border:1px solid var(--border)">' + esc(opt) + "</button>";
+          html += '<button class="btn opt-btn" data-ex="' + i + '" data-oi="' + oi + '">' + esc(opt) + "</button>";
         });
         html += "</div>";
-        html += '<div class="explain" style="display:none;margin-top:12px;font-size:14px;color:var(--text-sub);background:var(--surface-2);border-radius:var(--radius-sm);padding:10px 12px"></div>';
+        html += '<div class="explain" style="display:none;margin-top:12px;font-size:14px;color:var(--text-sub);background:var(--surface-2);padding:10px 12px;border-left:2px solid var(--accent)"></div>';
       }
       html += "</div>";
     });
@@ -199,7 +199,7 @@
         if (down || btn.disabled) return;
         down = true;
         btn.innerHTML = icon("mic") + "松开结束";
-        btn.style.background = "rgba(15,107,92,.08)";
+        btn.style.background = "var(--surface-2)";
       }
       function end() {
         if (!down) return;
@@ -293,35 +293,34 @@
   // ---------- 主渲染 ----------
   function renderArticle(article) {
     var meta =
-      '<span class="tag">' + esc(article.source) + "</span>" +
-      '<span class="tag">' + esc(article.published) + "</span>" +
-      '<span class="tag tag-primary">' + esc(article.difficulty) + "</span>" +
-      '<span class="tag">' + esc(article.wordcount) + " 词</span>";
+      "<span>" + esc(article.source) + "</span>" +
+      "<span>" + esc(article.published) + "</span>" +
+      "<span>" + esc(article.difficulty) + "</span>" +
+      "<span>" + esc(article.wordcount) + " words</span>";
 
     var toolbar =
-      '<div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">' +
+      '<div style="display:flex;align-items:center;gap:12px;margin-bottom:40px">' +
         '<a class="btn btn-ghost" href="articles.html" style="padding:6px 14px">' + icon("arrowleft") + "返回列表</a>" +
         '<button class="btn btn-ghost" id="tts-btn" style="padding:6px 14px">' + icon("headphones") + "听全文</button>" +
-        '<div id="tts-bar" style="visibility:hidden;flex:1;height:4px;background:var(--surface-2);border-radius:999px;overflow:hidden">' +
-          '<div style="height:100%;width:0;background:var(--primary)"></div>' +
+        '<div id="tts-bar" style="visibility:hidden;flex:1;height:2px;background:var(--border);overflow:hidden">' +
+          '<div style="height:100%;width:0;background:var(--accent)"></div>' +
         "</div>" +
       "</div>";
 
     var paragraphs = article.paragraphs
-      .map(function (p) {
-        return '<p style="font-size:16px;line-height:1.7;margin-bottom:16px">' + highlight(p, article.hits) + "</p>";
-      })
+      .map(function (p) { return "<p>" + highlight(p, article.hits) + "</p>"; })
       .join("");
 
     root.innerHTML =
-      '<div class="grid grid-2" style="align-items:start">' +
-        '<div class="card reveal" id="reader-card">' +
+      '<div class="grid reader-grid">' +
+        '<article class="reader reveal" id="reader-card">' +
           toolbar +
-          '<h1 class="page-title" style="font-size:26px">' + esc(article.title) + "</h1>" +
-          '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 20px">' + meta + "</div>" +
+          '<div class="reader-meta">' + meta + "</div>" +
+          '<h1 class="reader-title">' + esc(article.title) + "</h1>" +
+          '<div class="reader-byline"></div>' +
           '<div id="reader-body">' + paragraphs + "</div>" +
-        "</div>" +
-        '<div class="reveal" id="exercise-panel" style="animation-delay:120ms"></div>' +
+        "</article>" +
+        '<aside class="reveal" id="exercise-panel" style="animation-delay:120ms"></aside>' +
       "</div>";
 
     // 命中词点击
