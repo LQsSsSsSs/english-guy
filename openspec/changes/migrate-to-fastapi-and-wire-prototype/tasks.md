@@ -2,8 +2,8 @@
 
 ## 1. 依赖清单
 
-- [ ] 1.1 新增仓库根目录的 `requirements.txt`，写明 fastapi、uvicorn、sqlalchemy、pytest 及最低版本，确认按它安装后能导入这四个包
-- [ ] 1.2 在 `app/README.md` 补充安装依赖的命令
+- [x] 1.1 新增仓库根目录的 `requirements.txt`，写明 fastapi、uvicorn、sqlalchemy、pytest 及最低版本，确认按它安装后能导入这四个包
+- [x] 1.2 在 `app/README.md` 补充安装依赖的命令
 
 ## 2. FastAPI 接口层
 

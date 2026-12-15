@@ -1,13 +1,16 @@
 # English Buddy · Baseline（无 AI 版）
 
 一个能跑的最小闭环：**按考试分好的词表 → 间隔重复背词 → 用你最近学的词去选文章 → 读完自动出题**。
-全程不依赖任何大模型 API。需要 Python 3.11+ 和 SQLAlchemy 2.x（`pip install sqlalchemy`），其余只用标准库。
+全程不依赖任何大模型 API。需要 Python 3.11+，以及 FastAPI、uvicorn、SQLAlchemy 2.x（其余只用标准库）。
 
-```
-python3 english_buddy.py          # 启动 → http://127.0.0.1:8777
+```bash
+python3 -m pip install -r ../requirements.txt   # 在 app/ 目录下执行；在仓库根目录则去掉 ../
+python3 english_buddy.py                        # 启动 → http://127.0.0.1:8777
 ```
 
 第一次运行会自动建库（SQLite，同目录 `english_buddy.db`）并写入 61 个种子词 + 3 篇种子文章，所以**断网也能立刻看到完整流程**。
+
+启动后浏览器打开的是 `prototype/` 下的原型页面，接口在 `/api/...`（见第 5 节）。
 
 ---
 
