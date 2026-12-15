@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>推荐阅读 · English Guy</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-page="articles">
+<aside class="app-nav">
+  <div class="brand"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>English Guy</div>
+  <a class="nav-item" data-nav="deck" href="index.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>今日学习</a>
+  <a class="nav-item" data-nav="articles" href="articles.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>推荐阅读</a>
+  <a class="nav-item" data-nav="stats" href="stats.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg>学习复盘</a>
+  <a class="nav-item" data-nav="settings" href="settings.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>设置</a>
+  <div class="nav-foot">原型 · 数据为演示用</div>
+</aside>
+<main class="app-content">
+  <div class="page-inner">
+
+    <h1 class="page-title reveal" style="animation-delay:0ms">推荐阅读</h1>
+    <p class="page-sub reveal" style="animation-delay:60ms">按你最近背的词和兴趣挑选，点击文章即可阅读并做配套的读听说练习。</p>
+
+    <div class="grid" id="articleList" style="gap:16px"></div>
+
+    <div class="empty-state card" id="emptyState" hidden>
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>
+      <h3 style="color:var(--text)">今天没有新的推荐</h3>
+      <p>先去把今日卡片过完，推荐会随着你背的词和答题情况实时更新。</p>
+    </div>
+
+  </div>
+</main>
+<script src="mock.js"></script>
+<script src="api.js"></script>
+<script src="nav-active.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+  }
+
+  function fmtDate(iso) {
+    var parts = iso.split("-");
+    return Number(parts[1]) + "月" + Number(parts[2]) + "日";
+  }
+
+  // 骨架占位：列表加载中先显示 3 张灰块卡片
+  function renderSkeleton() {
+    var html = "";
+    for (var i = 0; i < 3; i++) {
+      html +=
+        '<div class="card reveal" style="animation-delay:' + (120 + i * 60) + 'ms; opacity:.6">' +
+          '<div style="height:20px; width:60%; background:var(--surface-2); border-radius:var(--radius-sm); margin-bottom:12px"></div>' +
+          '<div style="height:14px; width:40%; background:var(--surface-2); border-radius:var(--radius-sm); margin-bottom:16px"></div>' +
+          '<div style="height:14px; width:90%; background:var(--surface-2); border-radius:var(--radius-sm)"></div>' +
+        '</div>';
+    }
+    $("articleList").innerHTML = html;
+  }
+
+  function renderArticles(list) {
+    var html = "";
+    list.forEach(function (a, i) {
+      var hits = a.hits.map(function (w) {
+        return '<mark class="hit-word">' + esc(w) + '</mark>';
+      }).join(" ");
+      var reasons = a.reasons.map(function (r) {
+        return '<span class="tag">' + esc(r) + '</span>';
+      }).join(" ");
+
+      html +=
+        '<article class="card clickable reveal" style="animation-delay:' + (120 + i * 60) + 'ms" role="link" tabindex="0" data-id="' + a.id + '">' +
+          '<h3>' + esc(a.title) + '</h3>' +
+          '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:13px; color:var(--text-sub); margin-bottom:12px">' +
+            '<span>' + esc(a.source) + '</span><span>·</span>' +
+            '<span>' + fmtDate(a.published) + '</span><span>·</span>' +
+            '<span>' + a.wordcount + ' 词</span>' +
+            '<span class="tag tag-primary">' + esc(a.difficulty) + '</span>' +
+            '<span class="tag">' + esc(a.category) + '</span>' +
+          '</div>' +
+          '<div style="font-size:13px; color:var(--text-sub); margin-bottom:12px; line-height:2">命中词：' + hits + '</div>' +
+          '<div style="display:flex; gap:6px; flex-wrap:wrap">' + reasons + '</div>' +
+        '</article>';
+    });
+    $("articleList").innerHTML = html;
+
+    Array.prototype.forEach.call($("articleList").querySelectorAll("article"), function (el) {
+      var go = function () { location.href = "article.html?id=" + el.dataset.id; };
+      el.addEventListener("click", go);
+      el.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); }
+      });
+    });
+  }
+
+  renderSkeleton();
+
+  API.fetchArticles().then(function (res) {
+    if (res.code === 0 && res.data && res.data.length) {
+      renderArticles(res.data);
+      showToast("为你准备了 " + res.data.length + " 篇文章");
+    } else {
+      $("articleList").innerHTML = "";
+      $("emptyState").hidden = false;
+    }
+  });
+})();
+</script>
+</body>
+</html>

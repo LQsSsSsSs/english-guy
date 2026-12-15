@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>学习复盘 · English Guy</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-page="stats">
+<aside class="app-nav">
+  <div class="brand"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>English Guy</div>
+  <a class="nav-item" data-nav="deck" href="index.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>今日学习</a>
+  <a class="nav-item" data-nav="articles" href="articles.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>推荐阅读</a>
+  <a class="nav-item" data-nav="stats" href="stats.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg>学习复盘</a>
+  <a class="nav-item" data-nav="settings" href="settings.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>设置</a>
+  <div class="nav-foot">原型 · 数据为演示用</div>
+</aside>
+<main class="app-content">
+  <div class="page-inner">
+<style>
+  /* stats.html 页面局部样式：只做布局与图表，配色全部取自共享 tokens */
+  .stat-card { display: flex; align-items: center; gap: 16px; }
+  .stat-icon {
+    width: 44px; height: 44px; flex: none;
+    border-radius: var(--radius-md);
+    background: rgba(15, 107, 92, .1);
+    color: var(--primary);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .stat-num {
+    font-family: var(--font-display);
+    font-size: 28px; line-height: 1.2; color: var(--text);
+  }
+  .stat-num small { font-size: 14px; font-family: var(--font-body); color: var(--text-sub); margin-left: 2px; }
+  .stat-label { font-size: 13px; color: var(--text-sub); }
+  .skeleton {
+    background: var(--surface-2);
+    border-radius: var(--radius-sm);
+    animation: sk-pulse 1.2s ease-in-out infinite;
+    color: transparent;
+  }
+  @keyframes sk-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+  /* 柱状图 */
+  .chart-legend { display: flex; gap: 18px; font-size: 13px; color: var(--text-sub); margin-bottom: 16px; }
+  .chart-legend .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .chart-wrap { display: flex; gap: 12px; }
+  .chart-y { flex: none; width: 28px; height: 176px; display: flex; flex-direction: column; justify-content: space-between; font-size: 11px; color: var(--text-sub); text-align: right; line-height: 1; padding-bottom: 26px; box-sizing: content-box; }
+  .chart-area { position: relative; flex: 1; border-left: 1px solid var(--border); border-bottom: 1px solid var(--border); height: 176px; }
+  .chart-area .gridline { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed var(--border); }
+  .chart-days { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: space-around; padding: 0 6px; }
+  .bar-day { display: flex; flex-direction: column; align-items: center; }
+  .day-bars { display: flex; align-items: flex-end; gap: 4px; height: 176px; }
+  .bar { position: relative; width: 16px; border-radius: 3px 3px 0 0; }
+  .bar.review { background: var(--primary); }
+  .bar.newword { background: var(--warning); }
+  .bar-tip {
+    position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+    white-space: nowrap; font-size: 11px; padding: 3px 8px; border-radius: var(--radius-sm);
+    background: var(--text); color: var(--bg); opacity: 0; pointer-events: none;
+    transition: opacity 160ms ease;
+  }
+  .bar:hover .bar-tip { opacity: 1; }
+  .day-label { margin-top: 8px; font-size: 11px; color: var(--text-sub); font-family: var(--font-mono); }
+  /* 薄弱词 */
+  .weak-row { display: flex; align-items: center; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+  .weak-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .weak-row:first-of-type { padding-top: 6px; }
+  .weak-head { width: 130px; flex: none; font-family: var(--font-display); font-size: 17px; font-weight: 600; }
+  .weak-track { flex: 1; max-width: 260px; height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+  .weak-fill { display: block; height: 100%; border-radius: 999px; background: var(--primary); }
+  .weak-fill.danger { background: var(--danger); }
+  .weak-pct { width: 74px; flex: none; font-size: 13px; color: var(--text-sub); font-family: var(--font-mono); }
+  .weak-row .tag { flex: none; }
+  .weak-row .btn { flex: none; margin-left: auto; padding: 6px 14px; font-size: 13px; }
+  /* AI 计划提示 */
+  .plan-card { display: flex; gap: 16px; align-items: flex-start; border-left: 3px solid var(--warning); }
+  .plan-icon { flex: none; color: #8a5a10; margin-top: 3px; }
+  .plan-text { font-size: 15px; line-height: 1.8; }
+</style>
+    <h1 class="page-title reveal">学习复盘</h1>
+    <p class="page-sub reveal" style="animation-delay:60ms">看看这七天你的坚持与薄弱点</p>
+    <div id="stats-root"></div>
+  </div>
+</main>
+<script src="mock.js"></script>
+<script src="api.js"></script>
+<script src="nav-active.js"></script>
+<script>
+(function () {
+  var root = document.getElementById("stats-root");
+  var state = { loading: true, stats: null };
+
+  function icon(pathMarkup) {
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">' + pathMarkup + "</svg>";
+  }
+  var ICONS = {
+    flame: icon('<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>'),
+    target: icon('<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>'),
+    repeat: icon('<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>'),
+    alert: icon('<path d="m21.73 18-8-14a2 2 0 0 0-3.46 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>'),
+    lightbulb: icon('<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>'),
+    inbox: icon('<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>'),
+  };
+
+  function renderSkeleton() {
+    root.innerHTML =
+      '<div class="grid grid-3">' +
+      '<div class="card"><span class="skeleton" style="display:block;height:44px;margin-bottom:12px;"></span><span class="skeleton" style="display:block;height:14px;width:60%;"></span></div>'.repeat(3) +
+      "</div>" +
+      '<div class="card" style="margin-top:16px;"><span class="skeleton" style="display:block;height:20px;width:30%;margin-bottom:16px;"></span><span class="skeleton" style="display:block;height:176px;"></span></div>';
+  }
+
+  function renderEmpty() {
+    root.innerHTML =
+      '<div class="card reveal"><div class="empty-state">' + ICONS.inbox +
+      "<p>暂时还没有学习数据，完成今天的练习后再来看看。</p>" +
+      '<a class="btn btn-primary" href="index.html" style="margin-top:16px;">去学今天的词</a>' +
+      "</div></div>";
+  }
+
+  function statCard(iconSvg, num, unit, label, delay) {
+    return '<div class="card reveal" style="animation-delay:' + delay + 'ms">' +
+      '<div class="stat-card">' +
+      '<div class="stat-icon">' + iconSvg + "</div>" +
+      '<div><div class="stat-num">' + num + "<small>" + unit + "</small></div>" +
+      '<div class="stat-label">' + label + "</div></div>" +
+      "</div></div>";
+  }
+
+  function renderChart(daily) {
+    var H = 176;
+    var maxVal = 0;
+    daily.forEach(function (d) { maxVal = Math.max(maxVal, d.reviews, d.new); });
+    var axisMax = Math.max(5, Math.ceil(maxVal / 5) * 5);
+    var gridlines = "";
+    for (var i = 1; i <= 4; i++) {
+      gridlines += '<i class="gridline" style="bottom:' + (i * 25) + '%;"></i>';
+    }
+    var ylabels = "";
+    for (var j = 4; j >= 0; j--) {
+      ylabels += "<span>" + Math.round(axisMax * j / 4) + "</span>";
+    }
+    var cols = daily.map(function (d) {
+      function bar(cls, val, tipText) {
+        var h = Math.round(val / axisMax * (H - 1)) || 1;
+        return '<div class="bar ' + cls + '" style="height:' + h + 'px;"><span class="bar-tip">' + tipText + "</span></div>";
+      }
+      return '<div class="bar-day">' +
+        '<div class="day-bars">' +
+        bar("review", d.reviews, "复习 " + d.reviews) +
+        bar("newword", d.new, "新词 " + d.new) +
+        "</div>" +
+        '<span class="day-label">' + d.date + "</span>" +
+        "</div>";
+    }).join("");
+    return (
+      '<div class="chart-legend">' +
+      '<span><i class="dot" style="background:var(--primary);"></i>复习</span>' +
+      '<span><i class="dot" style="background:var(--warning);"></i>新词</span>' +
+      "</div>" +
+      '<div class="chart-wrap">' +
+      '<div class="chart-y">' + ylabels + "</div>" +
+      '<div class="chart-area">' + gridlines +
+      '<div class="chart-days">' + cols + "</div>" +
+      "</div></div>"
+    );
+  }
+
+  function renderWeakWords(weakWords) {
+    if (!weakWords || !weakWords.length) {
+      return '<div class="empty-state" style="padding:24px;">这周没有薄弱词，保持住。</div>';
+    }
+    return weakWords.map(function (w) {
+      var pct = Math.round(w.accuracy * 100);
+      var danger = w.accuracy < 0.6;
+      return '<div class="weak-row">' +
+        '<span class="weak-head">' + w.head + "</span>" +
+        '<span class="weak-track"><i class="weak-fill' + (danger ? " danger" : "") + '" style="width:' + pct + '%;"></i></span>' +
+        '<span class="weak-pct">' + pct + "%</span>" +
+        '<span class="tag">遗忘 ' + w.lapses + " 次</span>" +
+        '<a class="btn btn-ghost" href="index.html">去复习</a>' +
+        "</div>";
+    }).join("");
+  }
+
+  function render() {
+    var stats = state.stats;
+    var user = window.DB.user;
+    var weekReviews = stats.daily.reduce(function (sum, d) { return sum + d.reviews; }, 0);
+    var accuracyPct = Math.round(stats.accuracy * 100);
+
+    var html =
+      '<div class="grid grid-3">' +
+      statCard(ICONS.flame, user.streak, "天", "连续学习", 60) +
+      statCard(ICONS.target, accuracyPct, "%", "练习正确率", 120) +
+      statCard(ICONS.repeat, weekReviews, "次", "本周复习", 180) +
+      "</div>";
+
+    html += '<div class="card reveal" style="animation-delay:240ms;margin-top:16px;">' +
+      "<h3>近 7 日学习</h3>" +
+      renderChart(stats.daily) +
+      "</div>";
+
+    html += '<div class="card reveal" style="animation-delay:300ms;margin-top:16px;">' +
+      "<h3>薄弱词</h3>" +
+      renderWeakWords(stats.weakWords) +
+      "</div>";
+
+    html += '<div class="card plan-card reveal" style="animation-delay:360ms;margin-top:16px;">' +
+      '<span class="plan-icon">' + ICONS.lightbulb + "</span>" +
+      '<div><span class="tag tag-warn" style="margin-bottom:8px;">AI 计划调整</span>' +
+      '<p class="plan-text">根据本周数据，明天将减少新词量并优先安排 resilient、ambiguous 的复习。</p></div>' +
+      "</div>";
+
+    root.innerHTML = html;
+  }
+
+  async function init() {
+    renderSkeleton();
+    try {
+      var res = await API.fetchStats();
+      if (res.code === 0 && res.data && res.data.daily && res.data.daily.length) {
+        state.stats = res.data;
+        state.loading = false;
+        render();
+      } else {
+        state.loading = false;
+        renderEmpty();
+      }
+    } catch (e) {
+      state.loading = false;
+      renderEmpty();
+    }
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

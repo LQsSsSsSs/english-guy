@@ -21,6 +21,7 @@
 │   ├── changes/               进行中的变更，每个变更一个文件夹
 │   └── specs/                 已归档的功能规范
 ├── .agents/skills/            OpenSpec 的技能（提交到仓库）
+├── prototype/                 Web 高保真原型（纯静态 HTML/CSS/JS，见 prototype/README.md）
 ├── app/
 │   ├── english_buddy.py       应用：算法、接口、页面（不写 SQL）
 │   ├── db/                    数据库层：表结构、连接配置、全部查询和写入

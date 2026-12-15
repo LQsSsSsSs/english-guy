@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>设置 · English Guy</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-page="settings">
+<aside class="app-nav">
+  <div class="brand"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>English Guy</div>
+  <a class="nav-item" data-nav="deck" href="index.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>今日学习</a>
+  <a class="nav-item" data-nav="articles" href="articles.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>推荐阅读</a>
+  <a class="nav-item" data-nav="stats" href="stats.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg>学习复盘</a>
+  <a class="nav-item" data-nav="settings" href="settings.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>设置</a>
+  <div class="nav-foot">原型 · 数据为演示用</div>
+</aside>
+<main class="app-content">
+  <div class="page-inner">
+<style>
+  /* settings.html 页面局部样式：表单布局，配色全部取自共享 tokens */
+  .field { margin-bottom: 26px; }
+  .field:last-child { margin-bottom: 0; }
+  .field-label { font-size: 14px; font-weight: 600; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+  .field-label svg { color: var(--text-sub); }
+  .field-hint { font-size: 12px; color: var(--text-sub); margin-left: auto; font-weight: 400; }
+  .chip-row { display: flex; flex-wrap: wrap; gap: 10px; }
+  .chip {
+    font-size: 13px; padding: 6px 16px; border-radius: 999px;
+    background: var(--surface-2); color: var(--text-sub); border: 1px solid var(--border);
+    cursor: pointer; font-family: var(--font-body); transition: all 180ms ease;
+  }
+  .chip:hover { border-color: var(--hit-border); color: var(--text); }
+  .chip.selected {
+    background: rgba(15, 107, 92, .1); color: var(--primary); border-color: rgba(15, 107, 92, .25);
+  }
+  .range-row { display: flex; align-items: center; gap: 16px; }
+  .range-row input[type="range"] { flex: 1; accent-color: var(--primary); }
+  .range-value {
+    font-family: var(--font-mono); font-size: 18px; color: var(--primary);
+    min-width: 66px; text-align: right;
+  }
+  .range-value small { font-size: 12px; color: var(--text-sub); font-family: var(--font-body); }
+  .btn-group { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
+  .btn-group button {
+    border: none; background: transparent; padding: 8px 20px; cursor: pointer;
+    font-size: 13px; font-family: var(--font-body); color: var(--text-sub);
+    transition: background 180ms ease, color 180ms ease;
+  }
+  .btn-group button + button { border-left: 1px solid var(--border); }
+  .btn-group button:hover { background: var(--surface-2); }
+  .btn-group button.selected { background: var(--primary); color: #fff; }
+  .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .switch-row .switch-text { font-size: 14px; }
+  .switch-row .switch-desc { font-size: 12px; color: var(--text-sub); margin-top: 2px; }
+  .switch { position: relative; display: inline-block; width: 44px; height: 24px; flex: none; }
+  .switch input { opacity: 0; width: 100%; height: 100%; position: absolute; cursor: pointer; z-index: 2; margin: 0; }
+  .switch .track {
+    position: absolute; inset: 0; border-radius: 999px;
+    background: var(--surface-2); border: 1px solid var(--border);
+    transition: background 200ms ease, border-color 200ms ease;
+  }
+  .switch .knob {
+    position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%;
+    background: #fff; box-shadow: var(--shadow-sm); transition: transform 200ms ease;
+  }
+  .switch input:checked + .track { background: var(--primary); border-color: var(--primary); }
+  .switch input:checked + .track .knob { transform: translateX(20px); }
+  .local-note { font-size: 12px; color: var(--text-sub); margin-top: 16px; display: flex; align-items: center; gap: 6px; }
+</style>
+    <h1 class="page-title reveal">设置</h1>
+    <p class="page-sub reveal" style="animation-delay:60ms">告诉 English Guy 你的目标与兴趣，推荐会更准</p>
+
+    <form id="profile-form" class="card reveal" style="animation-delay:120ms;">
+      <h3>学习目标</h3>
+
+      <div class="field">
+        <div class="field-label">考试目标</div>
+        <div class="chip-row" id="exam-group">
+          <button type="button" class="chip" data-value="cet4">四级</button>
+          <button type="button" class="chip" data-value="cet6">六级</button>
+          <button type="button" class="chip" data-value="kaoyan">考研</button>
+          <button type="button" class="chip" data-value="ielts">雅思</button>
+          <button type="button" class="chip" data-value="toefl">托福</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">每日新词数
+          <span class="field-hint">拖动调整，明天生效</span>
+        </div>
+        <div class="range-row">
+          <input type="range" id="daily-new" min="5" max="30" step="1" value="10" aria-label="每日新词数">
+          <span class="range-value" id="daily-new-value">10<small> 个/天</small></span>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">兴趣话题
+          <span class="field-hint">影响推荐文章的话题偏好</span>
+        </div>
+        <div class="chip-row" id="interest-group">
+          <button type="button" class="chip" data-value="科技">科技</button>
+          <button type="button" class="chip" data-value="商业">商业</button>
+          <button type="button" class="chip" data-value="环境">环境</button>
+          <button type="button" class="chip" data-value="教育">教育</button>
+          <button type="button" class="chip" data-value="体育">体育</button>
+          <button type="button" class="chip" data-value="文化">文化</button>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary" id="save-btn">保存设置</button>
+    </form>
+
+    <div class="card reveal" style="animation-delay:180ms;margin-top:16px;">
+      <h3>阅读偏好</h3>
+
+      <div class="field">
+        <div class="field-label">正文字体大小</div>
+        <div class="btn-group" id="font-size-group">
+          <button type="button" data-value="small">小</button>
+          <button type="button" data-value="medium">中</button>
+          <button type="button" data-value="large">大</button>
+        </div>
+      </div>
+
+      <div class="field switch-row">
+        <div>
+          <div class="switch-text">正文高亮今日命中词</div>
+          <div class="switch-desc">阅读时给今日新词与复习词加上底色，点击可看释义</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="highlight-toggle">
+          <span class="track"><span class="knob"></span></span>
+        </label>
+      </div>
+
+      <p class="local-note">
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+        原型阶段设置仅保存在本地，未接后端。
+      </p>
+    </div>
+  </div>
+</main>
+<script src="mock.js"></script>
+<script src="api.js"></script>
+<script src="nav-active.js"></script>
+<script>
+(function () {
+  var LS_FONT = "eg.reading.fontsize";
+  var LS_HIGHLIGHT = "eg.reading.highlight";
+  var EXAMS = ["cet4", "cet6", "kaoyan", "ielts", "toefl"];
+
+  var examGroup = document.getElementById("exam-group");
+  var interestGroup = document.getElementById("interest-group");
+  var dailyNewInput = document.getElementById("daily-new");
+  var dailyNewValue = document.getElementById("daily-new-value");
+  var saveBtn = document.getElementById("save-btn");
+  var form = document.getElementById("profile-form");
+  var fontSizeGroup = document.getElementById("font-size-group");
+  var highlightToggle = document.getElementById("highlight-toggle");
+
+  /* ===== 单选 / 多选 chip 组 ===== */
+  function setChipSelected(container, value, multi) {
+    var chips = container.querySelectorAll(".chip");
+    chips.forEach(function (chip) {
+      var match = multi ? value.indexOf(chip.dataset.value) !== -1 : chip.dataset.value === value;
+      chip.classList.toggle("selected", match);
+    });
+  }
+  function getSelectedValues(container) {
+    return Array.prototype.map.call(
+      container.querySelectorAll(".chip.selected"),
+      function (chip) { return chip.dataset.value; }
+    );
+  }
+  function bindChipToggle(container, multi) {
+    container.addEventListener("click", function (e) {
+      var chip = e.target.closest(".chip");
+      if (!chip) return;
+      if (!multi) { setChipSelected(container, chip.dataset.value, false); return; }
+      if (chip.classList.contains("selected") && getSelectedValues(container).length <= 1) {
+        showToast("至少保留一个兴趣话题");
+        return;
+      }
+      chip.classList.toggle("selected");
+    });
+  }
+  bindChipToggle(examGroup, false);
+  bindChipToggle(interestGroup, true);
+
+  /* ===== 每日新词数滑块 ===== */
+  function syncDailyNewLabel() {
+    dailyNewValue.innerHTML = dailyNewInput.value + "<small> 个/天</small>";
+  }
+  dailyNewInput.addEventListener("input", syncDailyNewLabel);
+
+  /* ===== 保存学习目标 ===== */
+  form.addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var exam = getSelectedValues(examGroup)[0];
+    if (!exam) { showToast("请先选择考试目标"); return; }
+    var interests = getSelectedValues(interestGroup);
+    if (!interests.length) { showToast("至少保留一个兴趣话题"); return; }
+
+    saveBtn.disabled = true;
+    saveBtn.textContent = "保存中…";
+    try {
+      var res = await API.updateProfile({
+        exam: exam,
+        daily_new: Number(dailyNewInput.value),
+        interests: interests,
+      });
+      if (res.code === 0) {
+        showToast("已保存");
+      } else {
+        showToast("保存失败，请重试");
+      }
+    } catch (err) {
+      showToast("保存失败，请重试");
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.textContent = "保存设置";
+    }
+  });
+
+  /* ===== 阅读偏好：本地持久化 ===== */
+  function initFontSize() {
+    var saved = localStorage.getItem(LS_FONT) || "medium";
+    Array.prototype.forEach.call(fontSizeGroup.querySelectorAll("button"), function (btn) {
+      btn.classList.toggle("selected", btn.dataset.value === saved);
+    });
+  }
+  fontSizeGroup.addEventListener("click", function (e) {
+    var btn = e.target.closest("button");
+    if (!btn) return;
+    Array.prototype.forEach.call(fontSizeGroup.querySelectorAll("button"), function (b) {
+      b.classList.toggle("selected", b === btn);
+    });
+    localStorage.setItem(LS_FONT, btn.dataset.value);
+    showToast("字体大小已保存到本地");
+  });
+  function initHighlight() {
+    highlightToggle.checked = localStorage.getItem(LS_HIGHLIGHT) !== "off";
+  }
+  highlightToggle.addEventListener("change", function () {
+    localStorage.setItem(LS_HIGHLIGHT, highlightToggle.checked ? "on" : "off");
+  });
+
+  /* ===== 回填表单 ===== */
+  function backfill() {
+    var user = window.DB.user;
+    setChipSelected(examGroup, EXAMS.indexOf(user.exam) !== -1 ? user.exam : "cet4", false);
+    setChipSelected(interestGroup, user.interests, true);
+    dailyNewInput.value = user.dailyNew;
+    syncDailyNewLabel();
+    initFontSize();
+    initHighlight();
+  }
+
+  backfill();
+})();
+</script>
+</body>
+</html>
