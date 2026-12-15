@@ -886,6 +886,7 @@ mark.hit-word {
   .reader-title { font-size: 32px; }
   #reader-body p { font-size: 17px; }
   #flashcard { padding: 28px 20px; }
+  #ratingRow { grid-template-columns: repeat(2, 1fr) !important; gap: 8px !important; }
   .tab-btn { padding: 10px 14px; font-size: 12px; letter-spacing: .04em; }
   .shelf-books { grid-template-columns: repeat(2, 1fr); gap: 20px 14px; }
   .book-title { font-size: 20px; }

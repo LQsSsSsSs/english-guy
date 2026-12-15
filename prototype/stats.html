@@ -74,6 +74,10 @@
   .plan-card { display: flex; gap: 16px; align-items: flex-start; border-left: 3px solid var(--accent); }
   .plan-icon { flex: none; color: var(--accent); margin-top: 3px; }
   .plan-text { font-size: 15px; line-height: 1.8; }
+  @media (max-width: 768px) {
+    .weak-row { flex-wrap: wrap; gap: 8px 12px; }
+    .weak-track { min-width: 80px; }
+  }
   .ai-inline { font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em; color: var(--accent); }
 </style>
     <span class="eyebrow reveal">Weekly Review</span>
