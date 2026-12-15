@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-English Buddy —— 英语学习产品 Baseline（无 AI 依赖，纯标准库可跑）
+English Buddy —— 英语学习产品 Baseline（无 AI 依赖）
 
 包含四条主链：
   1) 词表：按考试（CET4/CET6/考研/雅思/托福）分库，可从开源词库导入
@@ -9,12 +9,13 @@ English Buddy —— 英语学习产品 Baseline（无 AI 依赖，纯标准库�
   3) 阅读推荐：按「近 N 天所学词的覆盖率 + 行业兴趣 + 生词率」给文章打分
   4) 读后练习：完形填空 / 细节判断 / 词义匹配 / 口语题（规则生成）
 
-运行：
-  python3 english_buddy.py                 # 启动，浏览器打开 http://127.0.0.1:8777
+运行（在 app/ 目录下）：
+  python3 english_buddy.py                 # 启动，浏览器打开 http://127.0.0.1:8777（原型页面 + /api 接口）
   python3 english_buddy.py ingest x.json   # 导入开源词库
   python3 english_buddy.py fetch           # 只抓一次文章（RSS）
 
-依赖：Python 3.11+，SQLAlchemy 2.x。数据库操作统一放在 db/ 目录。
+依赖：Python 3.11+，FastAPI，uvicorn，SQLAlchemy 2.x。数据库操作统一放在 db/ 目录，
+HTTP 接口在 api.py。
 """
 
 import csv
@@ -30,7 +31,6 @@ import urllib.parse
 import urllib.request
 from datetime import date, datetime, timedelta
 from html.parser import HTMLParser
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import db
 
@@ -773,273 +773,6 @@ def get_article(article_id, user_id=1):
     return out
 
 
-# --------------------------------------------------------------------------
-# 10. HTTP 服务 + 前端
-# --------------------------------------------------------------------------
-PAGE = r"""<!doctype html>
-<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>English Buddy · Baseline</title>
-<style>
-:root{--bg:#0f1115;--card:#171a21;--line:#252a34;--txt:#e6e8ee;--dim:#8f96a6;--acc:#4f8cff;--ok:#2ecc71;--warn:#f5a623}
-*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang SC",system-ui,sans-serif;background:var(--bg);color:var(--txt)}
-header{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;gap:14px;align-items:center;flex-wrap:wrap}
-header h1{font-size:15px;margin:0;font-weight:600;letter-spacing:.3px}
-.tabs{display:flex;gap:8px;margin-left:auto}
-.tab{padding:6px 12px;border-radius:8px;border:1px solid var(--line);cursor:pointer;font-size:13px;color:var(--dim)}
-.tab.on{background:var(--acc);color:#fff;border-color:var(--acc)}
-main{padding:18px;max-width:900px;margin:0 auto}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
-.muted{color:var(--dim);font-size:12px}
-button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:#222732;color:var(--txt);padding:8px 12px}
-button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
-button.opt{display:block;width:100%;text-align:left;margin:6px 0}
-button.opt.right{border-color:var(--ok);background:#12321f}
-button.opt.wrong{border-color:#e74c3c;background:#331a1a}
-.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.word{font-size:26px;font-weight:600;letter-spacing:.4px}
-.chip{display:inline-block;padding:2px 8px;border-radius:999px;background:#1f2735;color:var(--dim);font-size:11px;margin-right:6px}
-.chip.hit{background:#1b2f4a;color:#8ab4ff}
-input,select,textarea{background:#11141a;border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:8px}
-.reader{line-height:1.85;font-size:15.5px;white-space:pre-wrap}
-.hl{background:#20304a;color:#a9c6ff;border-radius:4px;padding:0 2px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
-.bar{height:6px;background:#232833;border-radius:6px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--acc)}
-</style></head><body>
-<header>
-  <h1>English Buddy <span class="muted">baseline</span></h1>
-  <div class="tabs">
-    <div class="tab on" data-t="today">今日</div>
-    <div class="tab" data-t="read">阅读</div>
-    <div class="tab" data-t="me">我的</div>
-  </div>
-</header>
-<main>
-  <section id="today"></section>
-  <section id="read" style="display:none"></section>
-  <section id="me" style="display:none"></section>
-</main>
-<script>
-const $ = s => document.querySelector(s);
-const api = async (p, opt) => (await fetch(p, opt)).json();
-let S = null;
-
-function tabs(){
-  document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
-    document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on', x===t));
-    ['today','read','me'].forEach(k=>$('#'+k).style.display = (k===t.dataset.t)?'block':'none');
-    if(t.dataset.t==='read') loadArticles();
-    if(t.dataset.t==='me') renderMe();
-  });
-}
-
-async function loadState(){
-  S = await api('/api/state');
-  const u = S.user;
-  $('#me').innerHTML = `<div class="card">
-    <div class="row"><b>学习者画像</b><span class="muted">画像决定推荐什么文章</span></div>
-    <div class="row" style="margin-top:10px">
-      <label class="muted">目标考试</label>
-      <select id="exam">${Object.keys(S.exams).map(e=>`<option ${e===u.exam?'selected':''}>${e}</option>`).join('')}</select>
-      <label class="muted">行业</label>
-      <select id="industry">${Object.keys(S.industries).map(k=>`<option value="${k}" ${k===u.industry?'selected':''}>${k}</option>`).join('')}</select>
-      <label class="muted">每日新词</label>
-      <input id="dn" type="number" min="3" max="50" value="${u.daily_new}" style="width:70px">
-    </div>
-    <div class="row" style="margin-top:10px">
-      <label class="muted">兴趣标签（逗号分隔，可填具体细分领域）</label>
-      <input id="interests" style="flex:1;min-width:240px" value="${u.interests||''}">
-    </div>
-    <div class="row" style="margin-top:12px"><button class="primary" onclick="saveProfile()">保存</button>
-      <span class="muted">词库规模：${Object.entries(S.exams).map(([k,v])=>k+' '+v).join(' · ')} ｜ 文章 ${S.articles} 篇</span></div>
-  </div>
-  <div class="card"><div class="row"><b>学习数据</b></div>
-    <div class="muted" style="margin-top:8px">已学 ${S.learned} 词 ｜ 今日待复习 ${S.due} ｜ 词库文章 ${S.articles}</div></div>`;
-}
-
-async function saveProfile(){
-  await api('/api/profile', {method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({exam:$('#exam').value, industry:$('#industry').value,
-      interests:$('#interests').value, daily_new:+$('#dn').value})});
-  await loadState(); loadDeck();
-}
-
-let DECK = [], idx = 0, revealed = false;
-async function loadDeck(){
-  DECK = (await api('/api/deck')).deck; idx = 0; revealed = false; renderCard();
-}
-function renderCard(){
-  const box = $('#today');
-  if(!DECK.length || idx>=DECK.length){
-    box.innerHTML = `<div class="card"><b>今天的词背完了</b>
-      <p class="muted">下一步：去「阅读」看一篇覆盖你今天所学词的文章，读完做练习。</p>
-      <button class="primary" onclick="document.querySelector('[data-t=read]').click()">去看推荐文章</button></div>`;
-    return;
-  }
-  const w = DECK[idx];
-  box.innerHTML = `<div class="card">
-    <div class="row" style="justify-content:space-between">
-      <span class="muted">${idx+1} / ${DECK.length}　${w.state||'new'}</span>
-      <span class="muted">词频 ${w.frq||'-'}</span></div>
-    <div class="word" style="margin:14px 0 6px">${w.head}</div>
-    <div class="muted">${w.phonetic||''}</div>
-    ${revealed?`<div style="margin-top:12px;font-size:16px">${w.meaning||'—'}</div>
-      <div class="muted" style="margin-top:6px">${w.pos||''} ${w.exams||''}</div>
-      <div class="row" style="margin-top:14px">
-        <button onclick="rate(1)">忘了</button><button onclick="rate(2)">模糊</button>
-        <button onclick="rate(3)">记得</button><button onclick="rate(4)">太简单</button></div>`
-    :`<div class="row" style="margin-top:16px"><button class="primary" onclick="revealed=true;renderCard()">显示释义</button></div>`}
-  </div>`;
-}
-async function rate(r){
-  await api('/api/review', {method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({word_id: DECK[idx].id, rating: r})});
-  idx++; revealed = false; renderCard();
-}
-
-let ARTS = [];
-async function loadArticles(){
-  const box = $('#read');
-  box.innerHTML = '<div class="card muted">加载中…</div>';
-  ARTS = (await api('/api/articles')).articles;
-  box.innerHTML = `<div class="row" style="margin-bottom:10px">
-      <button onclick="refresh()">抓取新文章</button>
-      <span class="muted">排序 = 近期词覆盖率 × 兴趣匹配 × 生词率(i+1)</span></div>
-    <div class="grid">${ARTS.map(a=>`<div class="card">
-      <div style="font-weight:600;line-height:1.4">${a.title}</div>
-      <div class="muted" style="margin:6px 0">${a.source} · ${a.category} · ${a.wordcount} 词 · 得分 ${a.score}</div>
-      <div>${(a.hits||[]).map(h=>`<span class="chip hit">${h}</span>`).join('')}</div>
-      <div class="muted" style="margin-top:8px">${a.reasons.join(' ｜ ')}</div>
-      <div style="margin-top:10px"><button class="primary" onclick="openArticle(${a.id})">阅读 + 练习</button></div>
-    </div>`).join('')}</div>`;
-}
-async function refresh(){
-  $('#read').innerHTML = '<div class="card muted">已开始后台抓取，正在拉取 RSS…（无网络时会保留现有文章）</div>';
-  await api('/api/fetch', {method:'POST'});
-  for(let i=0;i<6;i++){
-    await new Promise(r=>setTimeout(r,2500));
-    const st = await api('/api/fetch/status');
-    if(!st.running){ break; }
-  }
-  await loadArticles();
-}
-async function openArticle(id){
-  const a = await api('/api/article/'+id);
-  const ex = await api('/api/article/'+id+'/exercises');
-  let html = a.content;
-  (a.hits||[]).forEach(h=>{ html = html.replace(new RegExp('\\b'+h+'\\w*\\b','gi'), m=>`<span class="hl">${m}</span>`); });
-  $('#read').innerHTML = `<div class="card"><button onclick="loadArticles()">← 返回</button>
-      <h2 style="font-size:18px;margin:10px 0 4px">${a.title}</h2>
-      <div class="muted" style="margin-bottom:12px">${a.source} · ${a.category} · 覆盖 ${(a.hits||[]).length} 个近期词</div>
-      <div class="reader">${html}</div></div>
-    <div id="ex"></div>`;
-  renderExercises(ex);
-}
-function renderExercises(ex){
-  let h = `<div class="card"><b>读后练习</b><div class="muted" style="margin-top:4px">目标词：${ex.target_words.map(w=>w.word).join(', ')}</div></div>`;
-  if(ex.cloze.length){
-    h += `<div class="card"><b>一、完形填空</b>` + ex.cloze.map((q,i)=>`
-      <div style="margin-top:12px"><div class="muted">${q.meaning}</div>
-      <div style="margin:6px 0">${i+1}. ${q.sentence}</div>
-      ${q.options.map(o=>`<button class="opt" onclick="pick(this,'${o}','${q.answer}')">${o}</button>`).join('')}</div>`).join('') + `</div>`;
-  }
-  if(ex.tf.length){
-    h += `<div class="card"><b>二、细节判断（True / False）</b>` + ex.tf.map((q,i)=>`
-      <div style="margin-top:12px"><div style="margin:6px 0">${i+1}. ${q.statement}</div>
-      <button class="opt" onclick="pick(this,true,${q.answer})">True</button>
-      <button class="opt" onclick="pick(this,false,${q.answer})">False</button>
-      <div class="muted">${q.hint}</div></div>`).join('') + `</div>`;
-  }
-  if(ex.meaning.length){
-    h += `<div class="card"><b>三、词义匹配</b>` + ex.meaning.map((q,i)=>`
-      <div style="margin-top:12px"><div style="margin:6px 0">${i+1}. ${q.word}</div>
-      ${q.options.map(o=>`<button class="opt" onclick="pick(this,'${o}','${q.answer}')">${o}</button>`).join('')}</div>`).join('') + `</div>`;
-  }
-  if(ex.speaking.length){
-    h += `<div class="card"><b>四、口语题（录音自评）</b>` + ex.speaking[0].prompts.map((p,i)=>`
-      <div style="margin-top:12px"><div>${i+1}. ${p}</div></div>`).join('') +
-      `<div class="muted" style="margin-top:10px">自评清单：${ex.speaking[0].rubric.join(' / ')}</div></div>`;
-  }
-  $('#ex').innerHTML = h;
-}
-function pick(btn, val, ans){
-  const ok = String(val) === String(ans);
-  btn.classList.add(ok?'right':'wrong');
-  btn.parentElement.querySelectorAll('button.opt').forEach(b=>b.disabled=true);
-  if(!ok) btn.parentElement.querySelectorAll('button.opt').forEach(b=>{
-    if(String(b.textContent.trim())===String(ans)) b.classList.add('right');});
-}
-function renderMe(){ loadState(); }
-tabs(); loadState(); loadDeck();
-</script></body></html>"""
-
-
-class Handler(BaseHTTPRequestHandler):
-    def log_message(self, *a):
-        pass
-
-    def _send(self, code, body, ctype="application/json; charset=utf-8"):
-        data = body.encode("utf-8") if isinstance(body, str) else body
-        self.send_response(code)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
-
-    def _json(self, obj, code=200):
-        self._send(code, json.dumps(obj, ensure_ascii=False))
-
-    def _body(self):
-        n = int(self.headers.get("Content-Length") or 0)
-        if not n:
-            return {}
-        try:
-            return json.loads(self.rfile.read(n).decode("utf-8"))
-        except Exception:
-            return {}
-
-    def do_GET(self):
-        path = urllib.parse.urlparse(self.path).path
-        try:
-            if path == "/":
-                return self._send(200, PAGE, "text/html; charset=utf-8")
-            if path == "/api/state":
-                return self._json(get_state())
-            if path == "/api/deck":
-                return self._json(get_deck())
-            if path == "/api/fetch/status":
-                return self._json({**FETCH, "articles": db.count_articles()})
-            if path == "/api/articles":
-                arts, target = recommend(1)
-                return self._json({"articles": arts, "target_count": len(target)})
-            m = re.match(r"^/api/article/(\d+)$", path)
-            if m:
-                a = get_article(int(m.group(1)))
-                return self._json(a) if a else self._json({"error": "not found"}, 404)
-            m = re.match(r"^/api/article/(\d+)/exercises$", path)
-            if m:
-                ex = build_exercises(1, int(m.group(1)))
-                return self._json(ex) if ex else self._json({"error": "not found"}, 404)
-            return self._json({"error": "no route"}, 404)
-        except Exception as e:
-            return self._json({"error": str(e)}, 500)
-
-    def do_POST(self):
-        path = urllib.parse.urlparse(self.path).path
-        try:
-            body = self._body()
-            if path == "/api/review":
-                return self._json(post_review(1, body["word_id"], body["rating"]))
-            if path == "/api/profile":
-                db.update_profile(1, body.get("exam", "cet6"), body.get("industry", "manufacturing"),
-                                  body.get("interests", ""), int(body.get("daily_new", 10)))
-                return self._json({"ok": True})
-            if path == "/api/fetch":
-                return self._json({"started": start_bg_fetch(), **FETCH})
-            return self._json({"error": "no route"}, 404)
-        except Exception as e:
-            return self._json({"error": str(e)}, 500)
-
-
 def main():
     init_db()
     if len(sys.argv) > 1 and sys.argv[1] == "ingest":
@@ -1048,13 +781,10 @@ def main():
     if len(sys.argv) > 1 and sys.argv[1] == "fetch":
         print("新增文章:", fetch_articles())
         return
-    srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
-    threading.Thread(target=ensure_articles, daemon=True).start()
-    print(f"English Buddy 已启动： http://127.0.0.1:{PORT}   (Ctrl+C 退出)")
-    try:
-        srv.serve_forever()
-    except KeyboardInterrupt:
-        print("\nbye")
+    # 接口层在 api.py；建表和种子数据在服务启动时完成
+    import uvicorn
+
+    uvicorn.run("api:app", host="127.0.0.1", port=PORT, log_level="info")
 
 
 if __name__ == "__main__":

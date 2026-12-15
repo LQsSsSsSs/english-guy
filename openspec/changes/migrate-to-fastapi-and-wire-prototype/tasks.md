@@ -7,10 +7,10 @@
 
 ## 2. FastAPI 接口层
 
-- [ ] 2.1 新增 `app/api.py`，用 FastAPI 实现现有的九个路由，路径、方法和出错格式保持不变
-- [ ] 2.2 从 `app/english_buddy.py` 中移除 `http.server` 的处理类和旧首页，保留算法、`ingest` 和 `fetch` 子命令，无参数启动时改为用 uvicorn 启动 `app.api`，确认 `python3 english_buddy.py ingest` 和 `fetch` 仍可用
-- [ ] 2.3 新增 `app/tests/test_api.py`，覆盖今日队列、评分、学习偏好、文章列表、文章不存在、静态首页这些路由，确认使用临时数据库并且 `python3 -m pytest` 通过
-- [ ] 2.4 迁移前记录九个路由的返回内容，迁移后逐个对比，确认一致
+- [x] 2.1 新增 `app/api.py`，用 FastAPI 实现现有的九个路由，路径、方法和出错格式保持不变
+- [x] 2.2 从 `app/english_buddy.py` 中移除 `http.server` 的处理类和旧首页，保留算法、`ingest` 和 `fetch` 子命令，无参数启动时改为用 uvicorn 启动 `app.api`，确认 `python3 english_buddy.py ingest` 和 `fetch` 仍可用
+- [x] 2.3 新增 `app/tests/test_api.py`，覆盖今日队列、评分、学习偏好、文章列表、文章不存在、静态首页这些路由，确认使用临时数据库并且 `python3 -m pytest` 通过
+- [x] 2.4 迁移前记录九个路由的返回内容，迁移后逐个对比，确认一致
 
 ## 3. 同一地址提供原型
 
