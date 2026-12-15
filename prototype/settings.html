@@ -3,16 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>设置 · English Guy</title>
+<title>个性 · English Guy</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body data-page="settings">
 <aside class="app-nav">
   <div class="brand"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>English Guy</div>
   <a class="nav-item" data-nav="deck" href="index.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>今日学习</a>
+  <a class="nav-item" data-nav="vocab" href="vocab.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg>词库</a>
   <a class="nav-item" data-nav="articles" href="articles.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>推荐阅读</a>
   <a class="nav-item" data-nav="stats" href="stats.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg>学习复盘</a>
-  <a class="nav-item" data-nav="settings" href="settings.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>设置</a>
+  <a class="nav-item" data-nav="settings" href="settings.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>个性</a>
   <div class="nav-foot">原型 · 数据为演示用</div>
 </aside>
 <main class="app-content">
@@ -68,10 +69,16 @@
   .switch input:checked + .track .knob { transform: translateX(20px); }
   .local-note { font-size: 12px; color: var(--text-sub); margin-top: 16px; display: flex; align-items: center; gap: 6px; }
 </style>
-    <span class="eyebrow reveal">Preferences</span>
-    <h1 class="page-title reveal" style="animation-delay:0ms">设置</h1>
-    <p class="page-sub reveal" style="animation-delay:60ms">告诉 English Guy 你的目标与兴趣，推荐会更准</p>
+    <span class="eyebrow reveal">Profile</span>
+    <h1 class="page-title reveal" style="animation-delay:0ms">个性</h1>
+    <p class="page-sub reveal" style="animation-delay:60ms">告诉 English Guy 你的目标、兴趣和背景，推荐与分析会更准</p>
 
+    <div class="tab-bar reveal" style="animation-delay:100ms" data-tabs="settings" role="tablist">
+      <button class="tab-btn active" data-tab="prefs" role="tab">学习偏好</button>
+      <button class="tab-btn" data-tab="interests" role="tab">兴趣话题<span class="tab-count" id="interest-count"></span></button>
+    </div>
+
+    <div data-panel-scope="settings" data-panel="prefs">
     <form id="profile-form" class="card reveal" style="animation-delay:120ms;">
       <h3>学习目标</h3>
 
@@ -140,6 +147,42 @@
         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
         原型阶段设置仅保存在本地，未接后端。
       </p>
+    </div>
+    </div>
+
+    <div data-panel-scope="settings" data-panel="interests" hidden>
+      <div class="panel-note">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+        <span>用自问自答的方式记下你的兴趣和背景。这些记录会被 AI 读取，用于推荐文章和薄弱点分析。可以附加一张图片，AI 会先复述图片内容并向你确认，确认后的文字会写进记录；图片本身不会被保存。</span>
+      </div>
+
+      <div class="card reveal" style="animation-delay:120ms;">
+        <h3 id="note-form-title">新增一条记录</h3>
+        <form id="note-form">
+          <div class="field">
+            <label class="field-label" for="note-question">想问自己什么？</label>
+            <input class="input" id="note-question" type="text" maxlength="80" placeholder="例如：我周末通常做什么？">
+          </div>
+          <div class="field">
+            <label class="field-label" for="note-answer">你的回答<span class="field-hint" id="image-hint">可选：附加一张图片</span></label>
+            <textarea class="textarea" id="note-answer" placeholder="写下你的回答……" maxlength="2000"></textarea>
+            <input type="file" id="note-image" accept="image/*" hidden>
+            <img class="img-preview" id="image-preview" alt="图片预览" hidden>
+            <div class="ai-box" id="ai-box" hidden></div>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-ghost" id="image-btn">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>附加图片</button>
+            <button type="submit" class="btn btn-primary" id="note-save">保存记录</button>
+            <button type="button" class="btn btn-ghost" id="note-cancel" hidden>取消编辑</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card reveal" style="animation-delay:180ms;margin-top:24px;">
+        <h3>我的兴趣记录</h3>
+        <div id="note-list"></div>
+      </div>
     </div>
   </div>
 </main>
@@ -260,6 +303,209 @@
   }
 
   backfill();
+})();
+
+/* ===== 兴趣话题标签：自问自答记录 + 图片追问（AI 部分为演示内容） ===== */
+(function () {
+  var LS = { imageHint: "原型未接真实识图模型，按文件名匹配预写的演示内容" };
+  var state = { notes: [], editingId: null, image: null, deleteId: null };
+  var $ = function (id) { return document.getElementById(id); };
+  var form = $("note-form");
+  var qInput = $("note-question");
+  var aInput = $("note-answer");
+  var fileInput = $("note-image");
+  var saveBtn = $("note-save");
+  var cancelBtn = $("note-cancel");
+
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function fmtTime(iso) {
+    var d = new Date(iso);
+    var p = function (n) { return (n < 10 ? "0" : "") + n; };
+    return (d.getMonth() + 1) + "月" + d.getDate() + "日 " + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
+
+  /* ---- 保存按钮：附了图片就必须先回答 AI 的追问 ---- */
+  function syncSave() {
+    var blocked = !!state.image && !state.image.confirmed;
+    saveBtn.disabled = blocked;
+  }
+  function updateCount() {
+    var el = $("interest-count");
+    if (el) el.textContent = state.notes.length;
+  }
+
+  /* ---- 列表 ---- */
+  function renderList() {
+    var box = $("note-list");
+    if (!state.notes.length) {
+      box.innerHTML = '<div class="empty-state" style="padding:24px 0">还没有记录，从上面开始写第一条吧。</div>';
+      return;
+    }
+    box.innerHTML = state.notes.map(function (n) {
+      var deleting = state.deleteId === n.id;
+      return '<article class="note" data-id="' + n.id + '">' +
+        '<div><h4 class="note-q">' + esc(n.question) + "</h4>" +
+        '<p class="note-a">' + esc(n.answer) + "</p>" +
+        '<div class="note-time">' + fmtTime(n.createdAt) + (n.editedAt ? " · 已编辑" : "") + "</div></div>" +
+        '<div class="note-actions">' +
+          '<button class="btn btn-ghost" data-edit="' + n.id + '">编辑</button>' +
+          '<button class="btn ' + (deleting ? "btn-primary" : "btn-danger") + '" data-delete="' + n.id + '">' + (deleting ? "确认删除" : "删除") + "</button>" +
+        "</div></article>";
+    }).join("");
+  }
+
+  async function load() {
+    var res = await API.fetchInterestNotes();
+    state.notes = res.data;
+    renderList();
+    updateCount();
+    syncSave();
+  }
+
+  /* ---- 表单 ---- */
+  function resetForm() {
+    state.editingId = null;
+    state.image = null;
+    qInput.value = "";
+    aInput.value = "";
+    fileInput.value = "";
+    $("image-preview").hidden = true;
+    $("image-preview").removeAttribute("src");
+    $("ai-box").hidden = true;
+    $("ai-box").innerHTML = "";
+    $("image-hint").textContent = "可选：附加一张图片";
+    $("note-form-title").textContent = "新增一条记录";
+    cancelBtn.hidden = true;
+    saveBtn.textContent = "保存记录";
+    syncSave();
+  }
+
+  /* ---- 图片追问 ---- */
+  function renderAiBox() {
+    var img = state.image;
+    var box = $("ai-box");
+    if (!img) { box.hidden = true; return; }
+    box.hidden = false;
+    var topics = (img.topics || []).map(function (t) { return "「" + esc(t) + "」"; }).join("、");
+    var head = '<span class="ai-tag">AI · 演示内容，未接真实识图模型</span>' +
+      "<p>" + esc(img.description) + "</p>" +
+      '<p style="margin-top:8px;color:var(--text-sub)">相关话题：' + topics + "</p>" +
+      '<p style="margin-top:10px;font-weight:600">' + esc(img.question) + "</p>";
+    var actions;
+    if (img.confirmed) {
+      actions = '<p style="margin-top:10px;color:var(--text-sub)">已记录：你对「' + esc(img.confirmed) + "」感兴趣。这段描述和话题会随记录一起保存，图片本身不会保存。</p>";
+    } else {
+      actions = '<div class="ai-actions">' +
+        img.topics.map(function (t) {
+          return '<button type="button" class="btn btn-ghost" data-confirm-topic="' + esc(t) + '">对「' + esc(t) + "」感兴趣</button>";
+        }).join("") +
+        '<button type="button" class="btn btn-ghost" data-deny>都不感兴趣</button></div>' +
+        '<p style="margin-top:10px;font-size:12px;color:var(--text-sub)">回答之前，这条记录不能保存。</p>';
+    }
+    box.innerHTML = head + actions;
+  }
+
+  async function handleImage(file) {
+    var preview = $("image-preview");
+    var reader = new FileReader();
+    state.image = { name: file.name, denied: 0, confirmed: null, description: "", topics: [], question: "正在识别图片内容…（演示）" };
+    renderAiBox();
+    $("image-hint").textContent = LS.imageHint;
+    reader.onload = function () {
+      // 预览只放在内存里，不写入本地存储
+      preview.src = reader.result;
+      preview.hidden = false;
+    };
+    reader.readAsDataURL(file);
+    var res = await API.describeImage(file.name);
+    if (!state.image) return;
+    state.image.description = res.data.description;
+    state.image.topics = res.data.topics;
+    state.image.question = res.data.question;
+    renderAiBox();
+    syncSave();
+  }
+
+  var box = $("ai-box");
+  box.addEventListener("click", async function (e) {
+    var yes = e.target.closest("[data-confirm-topic]");
+    var no = e.target.closest("[data-deny]");
+    if (yes) {
+      var topic = yes.dataset.confirmTopic;
+      state.image.confirmed = topic;
+      var extra = "\n\n【图片记录】" + state.image.description + "\n感兴趣的话题：" + topic;
+      aInput.value = aInput.value.replace(/\n\n【图片记录】[\s\S]*$/, "") + extra;
+      renderAiBox();
+      syncSave();
+      showToast("已把图片内容和话题写进回答");
+    }
+    if (no) {
+      state.image.denied += 1;
+      var res = API.reaskImage(state.image.topics, state.image.denied);
+      state.image.question = res.data.question;
+      renderAiBox();
+      showToast("AI 换了个角度继续问你");
+    }
+  });
+
+  $("image-btn").addEventListener("click", function () { fileInput.click(); });
+  fileInput.addEventListener("change", function () {
+    var file = fileInput.files && fileInput.files[0];
+    if (file) handleImage(file);
+  });
+
+  /* ---- 提交 / 编辑 / 删除 ---- */
+  form.addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var question = qInput.value.trim();
+    var answer = aInput.value.trim();
+    if (!answer) { showToast("请先写下你的回答"); return; }
+    if (state.image && !state.image.confirmed) { showToast("请先回答 AI 关于图片的问题"); return; }
+    if (!question) question = "（未写问题）";
+    saveBtn.disabled = true;
+    var payload = { question: question, answer: answer };
+    var res = state.editingId
+      ? await API.updateInterestNote(state.editingId, payload)
+      : await API.createInterestNote(payload);
+    if (res.code !== 0) { showToast("保存失败，请重试"); syncSave(); return; }
+    resetForm();
+    await load();
+    showToast("已保存");
+  });
+
+  $("note-list").addEventListener("click", async function (e) {
+    var edit = e.target.closest("[data-edit]");
+    var del = e.target.closest("[data-delete]");
+    if (edit) {
+      var n = state.notes.find(function (x) { return x.id === edit.dataset.edit; });
+      if (!n) return;
+      state.editingId = n.id;
+      state.image = null;
+      qInput.value = n.question;
+      aInput.value = n.answer;
+      $("ai-box").hidden = true;
+      $("note-form-title").textContent = "编辑这条记录";
+      cancelBtn.hidden = false;
+      saveBtn.textContent = "保存修改";
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      syncSave();
+    }
+    if (del) {
+      var id = del.dataset.delete;
+      if (state.deleteId !== id) { state.deleteId = id; renderList(); return; }
+      await API.deleteInterestNote(id);
+      state.deleteId = null;
+      if (state.editingId === id) resetForm();
+      showToast("已删除");
+      await load();
+    }
+  });
+
+  cancelBtn.addEventListener("click", resetForm);
+
+  load();
 })();
 </script>
 </body>

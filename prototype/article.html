@@ -10,9 +10,10 @@
 <aside class="app-nav">
   <div class="brand"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>English Guy</div>
   <a class="nav-item" data-nav="deck" href="index.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>今日学习</a>
+  <a class="nav-item" data-nav="vocab" href="vocab.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg>词库</a>
   <a class="nav-item" data-nav="articles" href="articles.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>推荐阅读</a>
   <a class="nav-item" data-nav="stats" href="stats.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg>学习复盘</a>
-  <a class="nav-item" data-nav="settings" href="settings.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>设置</a>
+  <a class="nav-item" data-nav="settings" href="settings.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>个性</a>
   <div class="nav-foot">原型 · 数据为演示用</div>
 </aside>
 <main class="app-content">
@@ -299,10 +300,12 @@
       "<span>" + esc(article.wordcount) + " words</span>";
 
     var toolbar =
-      '<div style="display:flex;align-items:center;gap:12px;margin-bottom:40px">' +
+      '<div style="display:flex;align-items:center;gap:12px;margin-bottom:40px;flex-wrap:wrap">' +
         '<a class="btn btn-ghost" href="articles.html" style="padding:6px 14px">' + icon("arrowleft") + "返回列表</a>" +
         '<button class="btn btn-ghost" id="tts-btn" style="padding:6px 14px">' + icon("headphones") + "听全文</button>" +
-        '<div id="tts-bar" style="visibility:hidden;flex:1;height:2px;background:var(--border);overflow:hidden">' +
+        '<button class="btn btn-primary" id="discuss-btn" style="padding:6px 14px">' + icon("mic") + "与 AI 探讨本文</button>" +
+        '<a class="btn btn-ghost" href="stats.html#weakness" style="padding:6px 14px">一键分析薄弱点</a>' +
+        '<div id="tts-bar" style="visibility:hidden;flex:1;min-width:120px;height:2px;background:var(--border);overflow:hidden">' +
           '<div style="height:100%;width:0;background:var(--accent)"></div>' +
         "</div>" +
       "</div>";
@@ -332,6 +335,9 @@
     var ttsBtn = document.getElementById("tts-btn");
     var ttsBar = document.getElementById("tts-bar");
     ttsBtn.addEventListener("click", function () { startPlayback(ttsBtn, ttsBar); });
+
+    // 与 AI 探讨本文
+    document.getElementById("discuss-btn").addEventListener("click", window.__openDiscussion);
   }
 
   // ---------- 启动 ----------
@@ -351,7 +357,143 @@
       renderExercises(panel);
     });
   });
+
+  /* ===== 与 AI 探讨本文：文字 + 按住说话（均为演示），对话记录保存在本地 ===== */
+  initDiscussion(articleId);
 })();
+
+function initDiscussion(articleId) {
+  var state = { open: false, busy: false, replyTimer: null };
+  var panel = document.createElement("aside");
+  panel.className = "chat-panel";
+  panel.id = "chat-panel";
+  panel.setAttribute("aria-label", "与 AI 探讨本文");
+  document.body.appendChild(panel);
+
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function micIcon() {
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>';
+  }
+  function msgHtml(m) {
+    return '<div class="msg msg-' + m.role + (m.thinking ? " is-thinking" : "") + '"><span class="msg-role">' +
+      (m.role === "user" ? "你" : "AI · 演示") + "</span>" + esc(m.text) + "</div>";
+  }
+  function renderShell() {
+    var article = (window.DB.articles.find(function (a) { return a.id === articleId; }) || {}).title || "本文";
+    panel.innerHTML =
+      '<div class="chat-head"><div><span class="chat-kicker">Discuss · 演示内容，未接真实模型</span>' +
+        "<h2>与 AI 探讨：" + esc(article) + "</h2></div>" +
+        '<button class="btn btn-ghost sheet-close" id="chat-close">收起</button></div>' +
+      '<div class="chat-body" id="chat-body"></div>' +
+      '<form class="chat-input" id="chat-form">' +
+        '<input class="input" id="chat-text" type="text" autocomplete="off" placeholder="就这篇文章提问…">' +
+        '<button class="btn btn-primary" type="submit" id="chat-send">发送</button>' +
+        '<button class="btn btn-ghost hold-btn" type="button" id="chat-hold">' + micIcon() + "按住说话</button>" +
+      "</form>";
+  }
+  function renderMessages() {
+    var body = document.getElementById("chat-body");
+    body.innerHTML = window.API.loadDiscussion(articleId).map(msgHtml).join("");
+    body.scrollTop = body.scrollHeight;
+  }
+  function append(m) {
+    window.API.appendDiscussion(articleId, m);
+    var body = document.getElementById("chat-body");
+    body.insertAdjacentHTML("beforeend", msgHtml(m));
+    body.scrollTop = body.scrollHeight;
+  }
+  function setBusy(b) {
+    state.busy = b;
+    document.getElementById("chat-send").disabled = b;
+    document.getElementById("chat-hold").disabled = b;
+  }
+
+  async function ask(text) {
+    if (!text || state.busy) return;
+    append({ role: "user", text: text });
+    var body = document.getElementById("chat-body");
+    var thinking = document.createElement("div");
+    thinking.className = "msg msg-ai is-thinking";
+    thinking.innerHTML = '<span class="msg-role">AI · 演示</span>' + window.DB.ai.discussion.thinking;
+    body.appendChild(thinking);
+    body.scrollTop = body.scrollHeight;
+    setBusy(true);
+    var res = await window.API.replyDiscussion(articleId, text);
+    thinking.remove();
+    append({ role: "ai", text: res.data.reply });
+    setBusy(false);
+  }
+
+  function open() {
+    if (!panel.innerHTML) renderShell();
+    panel.classList.add("open");
+    state.open = true;
+    // 首次打开：AI 先开场提问
+    if (!window.API.loadDiscussion(articleId).length) {
+      window.API.appendDiscussion(articleId, { role: "ai", text: window.API.discussionOpener(articleId) });
+    }
+    renderMessages();
+    bindOnce();
+    setTimeout(function () { var i = document.getElementById("chat-text"); if (i) i.focus(); }, 280);
+  }
+  function close() {
+    panel.classList.remove("open");
+    state.open = false;
+  }
+  var bound = false;
+  function bindOnce() {
+    if (bound) return;
+    bound = true;
+    document.getElementById("chat-close").addEventListener("click", close);
+    document.getElementById("chat-form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var input = document.getElementById("chat-text");
+      var text = input.value.trim();
+      if (!text) return;            // 输入为空：不发送
+      input.value = "";
+      ask(text);
+    });
+    // 按住说话：按住超过一秒再松开，才会出现一条转写提问（演示）
+    var hold = document.getElementById("chat-hold");
+    var downAt = 0;
+    var pressing = false;
+    function startPress(e) {
+      e.preventDefault();
+      if (state.busy || pressing) return;
+      pressing = true;
+      downAt = Date.now();
+      hold.classList.add("is-recording");
+      hold.innerHTML = micIcon() + "松开发送";
+    }
+    async function endPress() {
+      if (!pressing) return;
+      pressing = false;
+      hold.classList.remove("is-recording");
+      hold.innerHTML = micIcon() + "识别中…";
+      var held = Date.now() - downAt;
+      if (held < 1000) {
+        hold.innerHTML = micIcon() + "按住说话";
+        showToast("按住超过一秒再松开");
+        return;
+      }
+      setBusy(true);
+      var res = await window.API.recognizeSpeech();
+      hold.innerHTML = micIcon() + "按住说话";
+      setBusy(false);
+      ask(res.data.transcript);
+    }
+    hold.addEventListener("pointerdown", startPress);
+    hold.addEventListener("pointerup", endPress);
+    hold.addEventListener("pointercancel", endPress);
+    hold.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && state.open) close(); });
+  }
+
+  // 入口按钮由主流程渲染后再绑定
+  window.__openDiscussion = open;
+}
 </script>
 </body>
 </html>

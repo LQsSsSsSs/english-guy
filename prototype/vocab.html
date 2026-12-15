@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>词库 · English Guy</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-page="vocab">
+<aside class="app-nav">
+  <div class="brand"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>English Guy</div>
+  <a class="nav-item" data-nav="deck" href="index.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>今日学习</a>
+  <a class="nav-item" data-nav="vocab" href="vocab.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg>词库</a>
+  <a class="nav-item" data-nav="articles" href="articles.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>推荐阅读</a>
+  <a class="nav-item" data-nav="stats" href="stats.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg>学习复盘</a>
+  <a class="nav-item" data-nav="settings" href="settings.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>个性</a>
+  <div class="nav-foot">原型 · 数据为演示用</div>
+</aside>
+<main class="app-content">
+  <div class="page-inner">
+
+    <span class="eyebrow reveal">Library</span>
+    <h1 class="page-title reveal" style="animation-delay:0ms">词库</h1>
+    <p class="page-sub reveal" style="animation-delay:60ms">按考试挑一本单词书，或者把词收藏进不同的本子。归类会保存在这台设备上。</p>
+
+    <div class="tab-bar reveal" style="animation-delay:100ms" data-tabs="vocab" role="tablist">
+      <button class="tab-btn active" data-tab="shelf" role="tab">书架</button>
+      <button class="tab-btn" data-tab="wrong" role="tab">错题本<span class="tab-count" id="count-wrong"></span></button>
+      <button class="tab-btn" data-tab="fuzzy" role="tab">半熟词本<span class="tab-count" id="count-fuzzy"></span></button>
+      <button class="tab-btn" data-tab="fam" role="tab">熟悉词<span class="tab-count" id="count-fam"></span></button>
+    </div>
+
+    <section data-panel-scope="vocab" data-panel="shelf">
+      <div id="shelf-view" class="reveal" style="animation-delay:140ms"></div>
+      <div id="list-view" hidden></div>
+    </section>
+
+    <section data-panel-scope="vocab" data-panel="wrong" hidden>
+      <div id="panel-wrong"></div>
+    </section>
+
+    <section data-panel-scope="vocab" data-panel="fuzzy" hidden>
+      <div id="panel-fuzzy"></div>
+    </section>
+
+    <section data-panel-scope="vocab" data-panel="fam" hidden>
+      <div id="panel-fam"></div>
+    </section>
+
+  </div>
+</main>
+<script src="mock.js"></script>
+<script src="api.js"></script>
+<script src="nav-active.js"></script>
+<script>
+(function () {
+  // 可收藏的归类（learning 是默认归类，只在「移回」时出现）
+  var MENU = ["wrong", "fuzzy", "speak", "write", "read"];
+  var TIERS = ["speak", "write", "read"];
+  var TIER_DESC = {
+    speak: "说话时能直接用出来",
+    write: "知道意思，写作时能用，但说话时想不起来",
+    read: "认识意思、能看懂文章，但写作和口语都用不出来",
+  };
+
+  var state = { exams: [], words: [], book: null, menuId: null, tier: "speak" };
+  var $ = function (id) { return document.getElementById(id); };
+
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function label(s) { return DB.statusLabels[s]; }
+  function statusTag(s) { return '<span class="tag status-tag" data-status="' + s + '">' + label(s) + "</span>"; }
+  function wordsOf(s) {
+    return state.words.filter(function (w) { return w.status === s; });
+  }
+  // 用接口返回的词条刷新本地状态（没有的补进来）
+  function mergeWords(list) {
+    list.forEach(function (w) {
+      var i = state.words.findIndex(function (x) { return x.id === w.id; });
+      if (i === -1) state.words.push(w); else state.words[i] = w;
+    });
+  }
+
+  /* ===== 书架 ===== */
+  function bookHtml(b) {
+    return '<button class="book" data-book="' + b.id + '">' +
+      '<div class="book-cover">' +
+        '<span class="book-exam">' + esc(b.short || "") + "</span>" +
+        '<span class="book-title">' + esc(b.title) + "</span>" +
+        '<span class="book-foot">ENGLISH GUY · ' + b.total + " 词</span>" +
+      "</div>" +
+      '<div class="book-meta">已学 ' + b.learned + " / " + b.total + " · " + b.progress + "%</div>" +
+      '<div class="book-bar"><i style="width:' + b.progress + '%"></i></div>' +
+    "</button>";
+  }
+
+  function renderShelf() {
+    $("shelf-view").innerHTML = state.exams.map(function (exam) {
+      var inner = exam.books.length
+        ? '<div class="shelf-books">' + exam.books.map(bookHtml).join("") + "</div>"
+        : '<div class="shelf-empty">暂无词书</div>';
+      return '<section class="shelf-group"><h2 class="shelf-exam">' + esc(exam.name) +
+        "<small>" + exam.books.length + " 本</small></h2>" + inner + "</section>";
+    }).join("");
+  }
+
+  /* ===== 单词列表 ===== */
+  function rowHtml(w) {
+    return '<div class="word-row" data-id="' + w.id + '" tabindex="0" role="button" aria-label="查看 ' + esc(w.head) + ' 详情">' +
+      "<div><span class=\"word-head\">" + esc(w.head) + "</span>" +
+      '<span class="word-phon">' + esc(w.phonetic) + " · " + esc(w.pos) + "</span></div>" +
+      '<div class="word-meaning">' + esc(w.meaning) + "</div>" +
+      statusTag(w.status) +
+      '<button class="btn btn-ghost collect-btn" data-id="' + w.id + '">收藏</button>' +
+    "</div>";
+  }
+
+  function menuHtml(w) {
+    var opts = MENU.concat(w.status === "learning" ? [] : ["learning"]).map(function (s) {
+      return '<button class="opt-chip' + (s === w.status ? " is-current" : "") + '" data-status-opt="' + s + '">' + label(s) + "</button>";
+    });
+    return '<div class="collect-menu" data-menu="' + w.id + '"><span>收藏到：</span>' + opts.join("") +
+      '<button class="opt-chip" data-cancel>取消</button></div>';
+  }
+
+  function emptyHtml(name, tip) {
+    return '<div class="card empty-state"><h3>' + esc(name) + "还是空的</h3>" +
+      '<p style="margin-bottom:18px">' + esc(tip) + "</p>" +
+      '<a class="btn btn-primary" href="index.html">去背今天的词</a></div>';
+  }
+
+  function listHtml(words, emptyName, emptyTip) {
+    if (!words.length) return emptyHtml(emptyName, emptyTip);
+    // 展开中的收藏菜单紧跟在对应那一行的下面
+    return '<div class="word-list">' + words.map(function (w) {
+      return rowHtml(w) + (state.menuId === w.id ? menuHtml(w) : "");
+    }).join("") + "</div>";
+  }
+
+  function showShelf() {
+    state.book = null;
+    state.menuId = null;
+    $("list-view").hidden = true;
+    $("shelf-view").hidden = false;
+  }
+
+  function renderList() {
+    var view = $("list-view");
+    if (!state.book) return;
+    var words = state.words.filter(function (w) { return w.books.indexOf(state.book.id) !== -1; });
+    var head = '<div class="list-head"><h2 class="list-title">' + esc(state.book.title) +
+      "<small>" + esc(state.book.short) + " · 演示收录 " + words.length + " 词 · 点击单词看详情</small></h2>" +
+      '<button class="btn btn-ghost" id="back-shelf">返回书架</button></div>';
+    view.innerHTML = head + listHtml(words, "这本书", "这本书还没有收录单词");
+  }
+
+  async function openBook(bookId) {
+    var book = null;
+    state.exams.forEach(function (e) {
+      book = book || e.books.find(function (b) { return b.id === bookId; });
+    });
+    if (!book) return;
+    var res = await API.fetchWords(bookId);
+    if (res.code !== 0) return;
+    mergeWords(res.data);
+    state.book = book;
+    state.menuId = null;
+    $("shelf-view").hidden = true;
+    $("list-view").hidden = false;
+    renderList();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  /* ===== 错题本 / 半熟词本 / 熟悉词 ===== */
+  function renderNotebooks() {
+    $("panel-wrong").innerHTML = listHtml(wordsOf("wrong"), "错题本", "在单词列表里点「收藏」，把记不牢的词放进来");
+    $("panel-fuzzy").innerHTML = listHtml(wordsOf("fuzzy"), "半熟词本", "有点印象、但写作和口语都用不出来的词，可以放在这里");
+  }
+
+  function renderFamiliar() {
+    var tabs = TIERS.map(function (t) {
+      return '<button class="opt-chip' + (t === state.tier ? " is-current" : "") + '" data-tier="' + t + '">' +
+        label(t) + " · " + wordsOf(t).length + "</button>";
+    }).join("");
+    var head = '<div class="list-head"><h2 class="list-title">熟悉的词，分三档' +
+      '<small>' + esc(TIER_DESC[state.tier]) + "</small></h2>" +
+      '<div class="status-options">' + tabs + "</div></div>";
+    $("panel-fam").innerHTML = head + listHtml(wordsOf(state.tier), label(state.tier), "这一档还没有词");
+  }
+
+  function renderCounts() {
+    $("count-wrong").textContent = wordsOf("wrong").length;
+    $("count-fuzzy").textContent = wordsOf("fuzzy").length;
+    $("count-fam").textContent = TIERS.reduce(function (n, t) { return n + wordsOf(t).length; }, 0);
+  }
+
+  function renderAll() {
+    if (state.book) renderList();
+    renderNotebooks();
+    renderFamiliar();
+    renderCounts();
+  }
+
+  async function setStatus(word, status) {
+    var res = await API.updateWordStatus(word.id, status);
+    if (res.code !== 0) { showToast("归类失败，请重试"); return; }
+    word.status = status;
+    word.statusLabel = label(status);
+    state.menuId = null;
+    closeSheet();
+    renderAll();
+    showToast(word.head + " 已放入「" + label(status) + "」");
+  }
+
+  /* ===== 单词详情浮层 ===== */
+  function closeSheet() {
+    var el = document.getElementById("word-sheet");
+    if (el) el.remove();
+  }
+
+  function openSheet(word) {
+    closeSheet();
+    var opts = MENU.concat(word.status === "learning" ? [] : ["learning"]).map(function (s) {
+      return '<button class="opt-chip' + (s === word.status ? " is-current" : "") + '" data-sheet-status="' + s + '">' + label(s) + "</button>";
+    }).join("");
+    var reviews = word.reviews.length
+      ? '<ul class="review-list">' + word.reviews.map(function (r) {
+          return "<li><span>" + esc(r.date) + "</span><span>评分 " + r.rating + " · " + esc(DB.ratingLabels[r.rating]) + "</span></li>";
+        }).join("") + "</ul>"
+      : '<p style="font-size:13px;color:var(--text-sub)">暂无复习记录</p>';
+
+    var sheet = document.createElement("div");
+    sheet.id = "word-sheet";
+    sheet.className = "overlay";
+    sheet.innerHTML =
+      '<div class="sheet reveal" role="dialog" aria-label="单词详情">' +
+        '<div style="display:flex;align-items:flex-start"><div>' +
+          '<div class="sheet-head">' + esc(word.head) + "</div>" +
+          '<div class="sheet-meta">' + esc(word.phonetic) + " · " + esc(word.pos) + " · " + label(word.status) + "</div>" +
+        "</div>" + '<button class="btn btn-ghost sheet-close" data-close>关闭</button></div>' +
+        "<div>" + esc(word.meaning) + "</div>" +
+        '<p class="sheet-example">' + esc(word.example) + "</p>" +
+        '<div class="sheet-label">调整归类</div><div class="status-options">' + opts + "</div>" +
+        '<div class="sheet-label">复习记录</div>' + reviews +
+      "</div>";
+    document.body.appendChild(sheet);
+    sheet.addEventListener("click", function (e) {
+      if (e.target === sheet) closeSheet();
+      if (e.target.closest("[data-close]")) closeSheet();
+      var chip = e.target.closest("[data-sheet-status]");
+      if (chip) setStatus(word, chip.dataset.sheetStatus);
+    });
+  }
+
+  /* ===== 事件 ===== */
+  function bindList(container) {
+    container.addEventListener("click", async function (e) {
+      var opt = e.target.closest("[data-status-opt]");
+      var cancel = e.target.closest("[data-cancel]");
+      var collect = e.target.closest(".collect-btn");
+      var tier = e.target.closest("[data-tier]");
+      var row = e.target.closest(".word-row");
+
+      if (tier) { state.tier = tier.dataset.tier; renderFamiliar(); return; }
+      if (cancel) { state.menuId = null; renderAll(); return; }
+      if (opt) {
+        var w = state.words.find(function (x) { return x.id === Number(opt.closest("[data-menu]").dataset.menu); });
+        if (w) setStatus(w, opt.dataset.statusOpt);
+        return;
+      }
+      if (collect) {
+        e.stopPropagation();
+        var id = Number(collect.dataset.id);
+        state.menuId = state.menuId === id ? null : id;
+        if (state.book) renderList(); else renderAll();
+        return;
+      }
+      if (row) {
+        var word = state.words.find(function (x) { return x.id === Number(row.dataset.id); });
+        if (word) openSheet(word);
+      }
+    });
+    container.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      var row = e.target.closest(".word-row");
+      if (!row) return;
+      e.preventDefault();
+      var word = state.words.find(function (x) { return x.id === Number(row.dataset.id); });
+      if (word) openSheet(word);
+    });
+  }
+  // 书架 → 单词列表
+  $("shelf-view").addEventListener("click", function (e) {
+    var book = e.target.closest("[data-book]");
+    if (book) openBook(book.dataset.book);
+  });
+  // 列表、本子：统一委托
+  bindList($("list-view"));
+  bindList($("panel-wrong"));
+  bindList($("panel-fuzzy"));
+  bindList($("panel-fam"));
+
+  // Esc：关闭浮层和展开中的收藏菜单
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    closeSheet();
+    if (state.menuId !== null) { state.menuId = null; renderAll(); }
+  });
+
+  // 点击收藏按钮和菜单以外的地方时收起菜单
+  document.addEventListener("click", function (e) {
+    if (e.target.closest(".collect-btn") || e.target.closest(".collect-menu")) return;
+    if (state.menuId !== null) { state.menuId = null; renderAll(); }
+  });
+
+  $("list-view").addEventListener("click", function (e) {
+    if (e.target.closest("#back-shelf")) showShelf();
+  });
+
+  /* ===== 启动 ===== */
+  (async function init() {
+    var books = await API.fetchBooks();
+    state.exams = books.data;
+    renderShelf();
+    var res = await API.fetchWordsByStatus(["wrong", "fuzzy", "speak", "write", "read"]);
+    mergeWords(res.data);
+    renderAll();
+  })();
+})();
+</script>
+</body>
+</html>

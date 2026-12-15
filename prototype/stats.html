@@ -10,9 +10,10 @@
 <aside class="app-nav">
   <div class="brand"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>English Guy</div>
   <a class="nav-item" data-nav="deck" href="index.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>今日学习</a>
+  <a class="nav-item" data-nav="vocab" href="vocab.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg>词库</a>
   <a class="nav-item" data-nav="articles" href="articles.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>推荐阅读</a>
   <a class="nav-item" data-nav="stats" href="stats.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg>学习复盘</a>
-  <a class="nav-item" data-nav="settings" href="settings.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>设置</a>
+  <a class="nav-item" data-nav="settings" href="settings.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>个性</a>
   <div class="nav-foot">原型 · 数据为演示用</div>
 </aside>
 <main class="app-content">
@@ -73,11 +74,39 @@
   .plan-card { display: flex; gap: 16px; align-items: flex-start; border-left: 3px solid var(--accent); }
   .plan-icon { flex: none; color: var(--accent); margin-top: 3px; }
   .plan-text { font-size: 15px; line-height: 1.8; }
+  .ai-inline { font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em; color: var(--accent); }
 </style>
     <span class="eyebrow reveal">Weekly Review</span>
     <h1 class="page-title reveal" style="animation-delay:0ms">学习复盘</h1>
     <p class="page-sub reveal" style="animation-delay:60ms">看看这七天你的坚持与薄弱点</p>
-    <div id="stats-root"></div>
+
+    <div class="tab-bar reveal" style="animation-delay:100ms" data-tabs="stats" role="tablist">
+      <button class="tab-btn active" data-tab="overview" role="tab">数据概览</button>
+      <button class="tab-btn" data-tab="graph" role="tab">知识图谱</button>
+      <button class="tab-btn" data-tab="weakness" role="tab">薄弱点分析</button>
+    </div>
+
+    <section data-panel-scope="stats" data-panel="overview">
+      <div id="stats-root"></div>
+    </section>
+
+    <section data-panel-scope="stats" data-panel="graph" hidden>
+      <div class="graph-filters" id="graph-filters"></div>
+      <div class="graph-layout">
+        <div class="graph-wrap"><svg id="graph-svg" viewBox="0 0 1050 830" role="img" aria-label="单词关系图谱"></svg></div>
+        <aside class="card graph-detail" id="graph-detail"><p style="color:var(--text-sub)">点击图中的一个单词，查看它的释义、归类和相关的词。</p></aside>
+      </div>
+    </section>
+
+    <section data-panel-scope="stats" data-panel="weakness" hidden>
+      <div class="card">
+        <h3>一键分析薄弱点</h3>
+        <p style="font-size:14px;color:var(--text-sub);margin-bottom:18px">汇总文章答题、与 AI 的交流、已学单词和兴趣记录，给出薄弱点和建议。<span class="ai-inline">AI 演示内容，未接真实模型</span></p>
+        <ol class="steps" id="analysis-steps"></ol>
+        <div id="analysis-result"></div>
+        <button class="btn btn-primary" id="analysis-btn">开始分析</button>
+      </div>
+    </section>
   </div>
 </main>
 <script src="mock.js"></script>
@@ -227,6 +256,176 @@
   }
 
   init();
+})();
+
+/* ===== 知识图谱标签：内联 SVG 手工布局，筛选关系类型，点击节点高亮 ===== */
+(function () {
+  var NS = "http://www.w3.org/2000/svg";
+  var svg = document.getElementById("graph-svg");
+  var detail = document.getElementById("graph-detail");
+  var state = { graph: null, selected: null, off: {} };
+
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+  }
+  function el(tag, attrs, text) {
+    var n = document.createElementNS(NS, tag);
+    Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); });
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+
+  function render() {
+    var g = state.graph;
+    var pos = {};
+    g.nodes.forEach(function (n) { pos[n.id] = n; });
+    var typeLabel = {};
+    g.types.forEach(function (t) { typeLabel[t.id] = t.label; });
+
+    var gEdges = el("g"), gLabels = el("g"), gNodes = el("g");
+    g.edges.forEach(function (e, i) {
+      var a = pos[e.a], b = pos[e.b];
+      if (!a || !b) return;
+      var line = el("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: "g-edge", "data-type": e.type, "data-i": i });
+      gEdges.appendChild(line);
+      var label = el("text", {
+        x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + 4, class: "g-edge-label", "data-type": e.type, "data-i": i,
+        "text-anchor": "middle",
+      }, typeLabel[e.type]);
+      gLabels.appendChild(label);
+    });
+    g.nodes.forEach(function (n) {
+      var node = el("g", { class: "g-node" + (n.kind === "topic" ? " is-topic" : ""), "data-id": n.id });
+      node.appendChild(el("circle", { cx: n.x, cy: n.y, r: n.kind === "topic" ? 6 : 5 }));
+      node.appendChild(el("text", { x: n.x, y: n.y + 20 }, n.id));
+      gNodes.appendChild(node);
+    });
+    svg.innerHTML = "";
+    svg.appendChild(gEdges);
+    svg.appendChild(gLabels);
+    svg.appendChild(gNodes);
+    apply();
+  }
+
+  function renderFilters() {
+    var box = document.getElementById("graph-filters");
+    box.innerHTML = state.graph.types.map(function (t) {
+      return '<label><input type="checkbox" value="' + t.id + '" checked> ' + esc(t.label) + "</label>";
+    }).join("");
+  }
+
+  // 筛选 + 高亮：未勾选的连线隐藏；选中节点时，相邻的连线和节点高亮，其余淡化
+  function apply() {
+    var sel = state.selected;
+    var neighbors = {};
+    var touch = function (e, id) { return e.a === id || e.b === id; };
+    svg.querySelectorAll(".g-edge, .g-edge-label").forEach(function (x) {
+      var e = state.graph.edges[Number(x.dataset.i)];
+      var hidden = !!state.off[e.type];
+      x.classList.toggle("is-hidden", hidden);
+      x.classList.toggle("is-dim", !hidden && !!sel && !touch(e, sel));
+      x.classList.toggle("is-focus", !hidden && !!sel && touch(e, sel));
+    });
+    svg.querySelectorAll(".g-node").forEach(function (x) {
+      var id = x.dataset.id;
+      var linked = state.graph.edges.some(function (e) { return !state.off[e.type] && touch(e, id); });
+      x.classList.toggle("is-dim", !linked || (!!sel && id !== sel && !state.graph.edges.some(function (e) { return touch(e, id) && touch(e, sel); })));
+      x.classList.toggle("is-focus", !!sel && (id === sel || state.graph.edges.some(function (e) { return touch(e, id) && touch(e, sel); })));
+    });
+  }
+
+  function renderDetail() {
+    var g = state.graph;
+    var id = state.selected;
+    var node = g.nodes.find(function (n) { return n.id === id; });
+    var typeLabel = {};
+    g.types.forEach(function (t) { typeLabel[t.id] = t.label; });
+    var links = g.edges.filter(function (e) { return e.a === id || e.b === id; });
+    var head = node.kind === "topic"
+      ? '<div class="gd-word">话题 · ' + esc(id) + "</div><div class=\"gd-meaning\">共 " + links.length + " 个相关的词</div>"
+      : '<div class="gd-word">' + esc(id) + "</div>" +
+        '<div class="gd-meaning">' + (node.word ? esc(node.word.meaning) + " · " + esc(node.word.statusLabel) : "暂无释义") + "</div>";
+    var list = links.map(function (e) {
+      var other = e.a === id ? e.b : e.a;
+      return '<li><span class="tag">' + esc(typeLabel[e.type]) + '</span><button data-jump="' + esc(other) + '">' + esc(other) + "</button></li>";
+    }).join("");
+    detail.innerHTML = head + (list ? '<ul class="gd-list">' + list + "</ul>" : '<p style="color:var(--text-sub);margin-top:8px">没有相连的词</p>');
+  }
+
+  document.getElementById("graph-filters").addEventListener("change", function (e) {
+    if (e.target.type !== "checkbox") return;
+    state.off[e.target.value] = !e.target.checked;
+    apply();
+  });
+  svg.addEventListener("click", function (e) {
+    var node = e.target.closest(".g-node");
+    if (node) { state.selected = node.dataset.id; apply(); renderDetail(); }
+  });
+  detail.addEventListener("click", function (e) {
+    var jump = e.target.closest("[data-jump]");
+    if (jump) { state.selected = jump.dataset.jump; apply(); renderDetail(); }
+  });
+
+  API.fetchGraph().then(function (res) {
+    if (res.code !== 0) return;
+    state.graph = res.data;
+    renderFilters();
+    render();
+  });
+})();
+
+/* ===== 薄弱点分析标签：四步读取进度 + 结果（演示内容，引用真实的本地状态数量） ===== */
+(function () {
+  var stepsEl = document.getElementById("analysis-steps");
+  var resultEl = document.getElementById("analysis-result");
+  var btn = document.getElementById("analysis-btn");
+  var data = null;
+  var running = false;
+
+  function renderSteps(activeIndex) {
+    stepsEl.innerHTML = data.steps.map(function (s, i) {
+      var cls = i < activeIndex ? "is-done" : i === activeIndex ? "is-active" : "";
+      var stateText = i < activeIndex ? "已读取 " + s.count + " 条" : i === activeIndex ? "读取中…" : "等待";
+      return '<li class="' + cls + '"><span class="step-no">0' + (i + 1) + "</span><span class=\"step-name\">" + s.name + "</span>" +
+        '<span class="step-state">' + stateText + "</span></li>";
+    }).join("");
+  }
+
+  function renderResult() {
+    resultEl.innerHTML = data.items.map(function (it, i) {
+      return '<article class="weak-item">' +
+        '<h4><span class="weak-no">0' + (i + 1) + "</span>" + it.title + "</h4>" +
+        "<p>" + it.problem + "</p>" +
+        '<div class="weak-src">' + it.sources.map(function (s) { return '<span class="tag tag-primary">依据：' + s + "</span>"; }).join("") + "</div>" +
+        '<p class="weak-advice">建议：' + it.advice + "</p></article>";
+    }).join("") + '<p style="margin-top:16px;font-size:12px;color:var(--text-sub)">' + data.closing + "</p>";
+  }
+
+  btn.addEventListener("click", async function () {
+    if (running) return;
+    running = true;
+    btn.disabled = true;
+    btn.textContent = "分析中…";
+    resultEl.innerHTML = "";
+    var res = await API.fetchWeaknessAnalysis();
+    data = res.data;
+    for (var i = 0; i < data.steps.length; i++) {
+      renderSteps(i);
+      await API.delay(650);
+    }
+    renderSteps(data.steps.length);
+    renderResult();
+    btn.disabled = false;
+    btn.textContent = "重新分析";
+    running = false;
+  });
+
+  // 从阅读页「一键分析薄弱点」进入：地址带 #weakness 时直接切到这个标签
+  function followHash() {
+    if (location.hash === "#weakness") activateTab("stats", "weakness");
+  }
+  followHash();
+  window.addEventListener("hashchange", followHash);
 })();
 </script>
 </body>
