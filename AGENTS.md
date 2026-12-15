@@ -22,9 +22,12 @@
 │   └── specs/                 已归档的功能规范
 ├── .agents/skills/            OpenSpec 的技能（提交到仓库）
 ├── prototype/                 Web 高保真原型（纯静态 HTML/CSS/JS，见 prototype/README.md）
+├── requirements.txt            Python 依赖
 ├── app/
-│   ├── english_buddy.py       应用：算法、接口、页面（不写 SQL）
+│   ├── english_buddy.py       应用：算法、推荐、出题、导入和命令行入口（不写 SQL，不含 HTTP）
+│   ├── api.py                 接口层（FastAPI）：九个 /api/ 路由，并提供 prototype/ 页面
 │   ├── db/                    数据库层：表结构、连接配置、全部查询和写入
+│   ├── tests/                 pytest 接口测试
 │   └── README.md              原型的运行说明
 ```
 
@@ -41,20 +44,24 @@
 | 语言 | Python 3.11+ |
 | 数据库访问 | SQLAlchemy 2.x |
 | 数据库 | SQLite，之后迁到 Postgres |
-| 后端框架 | FastAPI（原型尚未迁移） |
-| 前端 | Next.js（尚未开始） |
+| 后端框架 | FastAPI |
+| 前端 | Next.js，尚未开始；当前用 `prototype/` 下的纯静态页面 |
 
 ## 常用命令
 
 ```bash
-# 启动原型服务（默认端口 8777）
+# 安装依赖（只需一次）
+python3 -m pip install -r requirements.txt
+
+# 启动服务（默认端口 8777）：同时提供原型页面和 /api/ 接口
 cd app && python3 english_buddy.py
 
 # 导入词库文本文件（第一个参数是文件路径，第二个是考试标签）
 cd app && python3 english_buddy.py ingest <文件路径> cet4
-```
 
-目前还没有自动化测试。接入 pytest 后在这里补充测试命令。
+# 运行接口测试（使用临时数据库，不碰 app/english_buddy.db）
+cd app && python3 -m pytest
+```
 
 ## 工作流程
 

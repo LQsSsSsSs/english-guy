@@ -1,12 +1,17 @@
 # Web 高保真原型
 
-English Guy 的 Web 端交互原型，纯静态 HTML/CSS/JS，无构建步骤、零外部依赖、离线可打开。数据为演示用 mock，API 为桩函数（注释里标注了将来对应的后端路径）。
+English Guy 的 Web 端交互原型，纯静态 HTML/CSS/JS，无构建步骤、零外部依赖、离线可打开。启动后端时，今日队列、评分、学习偏好、文章列表和文章正文来自数据库；其余功能和后端没启动时的全部内容都是演示数据。
 
 ## 查看
 
-用浏览器直接打开 `index.html` 即可，无需启动任何服务。
+推荐启动后端，原型和接口在同一个地址：
 
-也可以临时起一个本地服务：
+```bash
+cd app && python3 english_buddy.py     # 依赖安装见仓库根目录 README.md
+# 浏览器访问 http://127.0.0.1:8777
+```
+
+后端没启动时页面照常可以看，只是全部使用演示数据。也可以单独起一个静态服务：
 
 ```bash
 cd prototype && python3 -m http.server 8899
@@ -34,7 +39,7 @@ cd prototype && python3 -m http.server 8899
 
 - `styles.css`：设计契约的样式单一来源（颜色、字体、组件、导航壳、标签栏）
 - `mock.js`：全部演示数据（书、词、图谱、兴趣示例、AI 演示回复、分析结论），字段与《项目框架文档》§8 的 API 契约对齐
-- `api.js`：API 桩层，同时负责读写浏览器本地存储；将来把实现换成 fetch 即可接 FastAPI 后端
+- `api.js`：API 层。五个函数请求后端，其余仍是演示数据或浏览器本地存储；同时负责读写浏览器本地存储
 - `nav-active.js`：导航高亮、全局 toast、标签栏切换（`activateTab`）
 
 ## 本地存储
@@ -57,4 +62,16 @@ cd prototype && python3 -m http.server 8899
 
 ## 与后端对接
 
-`api.js` 中每个函数的注释都标了将来的 HTTP 方法与路径（如 `GET /v1/deck`、`POST /v1/reviews`）。接后端时逐个替换 `// TODO` 处即可，页面代码不用改。
+`api.js` 顶部的 `DATA_SOURCE` 是数据源开关：`auto`（默认）先请求后端，失败时改用演示数据并在控制台输出一条提示；`demo` 完全不请求后端。
+
+已经接后端的函数和对应路由：
+
+| 函数 | 路由 |
+|---|---|
+| `fetchDeck` | `GET /api/deck` |
+| `submitReview` | `POST /api/review` |
+| `updateProfile` | `POST /api/profile` |
+| `fetchArticles` | `GET /api/articles` |
+| `fetchArticle` | `GET /api/article/{id}` |
+
+接一个新的函数时，在该函数里调用 `fromBackend(路径, 转换函数, 演示数据函数)`，写好把后端返回内容转成页面结构的转换函数即可，页面代码不用改。尚未接后端的函数（练习题、答题、统计、词库、兴趣记录、对话、薄弱点分析）的注释里标了将来对应的后端路径。

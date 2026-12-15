@@ -27,4 +27,4 @@
 
 ## 5. 文档
 
-- [ ] 5.1 更新 `README.md`、`app/README.md`、`prototype/README.md`、`AGENTS.md` 和 `维护规范.md` 中的启动方式、测试命令和原型访问地址，确认与实际操作一致
+- [x] 5.1 更新 `README.md`、`app/README.md`、`prototype/README.md`、`AGENTS.md` 和 `维护规范.md` 中的启动方式、测试命令和原型访问地址，确认与实际操作一致

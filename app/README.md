@@ -27,16 +27,24 @@ python3 english_buddy.py                        # 启动 → http://127.0.0.1:87
 
 ```
 app/
-├── english_buddy.py     # 应用：算法 + API + 前端（不含 SQL）
+├── english_buddy.py     # 应用：算法、推荐、出题、词库导入和命令行入口（不含 HTTP）
+├── api.py               # 接口层（FastAPI）：九个 /api/ 路由，同时提供 prototype/ 下的原型页面
 ├── db/                  # 数据库层：表结构、连接配置、全部查询和写入
 │   ├── models.py        #   表结构定义
 │   ├── session.py       #   连接配置（换数据库只改这里）
 │   └── queries.py       #   全部查询和写入
+├── tests/test_api.py    # 接口测试（pytest）
 ├── english_buddy.db     # 运行时生成（SQLite）
 └── README.md
 ```
 
-应用本体保持单文件：baseline 阶段改一行就能看到效果，别先上框架。数据库操作统一放在 `db/`，业务代码不直接写 SQL，规则见《技术选型决策清单.md》第 7 节。默认使用 SQLite；设置环境变量 `ENGLISH_BUDDY_DB_URL` 可以切换到其他数据库。
+业务逻辑在 `english_buddy.py`，HTTP 接口在 `api.py`，两者分开。数据库操作统一放在 `db/`，业务代码不直接写 SQL，规则见《技术选型决策清单.md》第 7 节。默认使用 SQLite；设置环境变量 `ENGLISH_BUDDY_DB_URL` 可以切换到其他数据库。
+
+运行接口测试（使用临时数据库，不会改动 `english_buddy.db`）：
+
+```bash
+cd app && python3 -m pytest
+```
 
 ---
 
@@ -103,13 +111,15 @@ python3 english_buddy.py ingest /path/to/stardict.csv cet6
 python3 english_buddy.py ingest /path/to/cet4.json cet4
 ```
 
-导入后 `--` 页面顶部「我的」里能看到各考试词库规模变化，推荐打分的生词率也才有意义。
+导入后 `GET /api/state` 返回的 `exams` 里能看到各考试词库规模变化，推荐打分的生词率也才有意义。
 
 > ⚠️ 商业化前逐一确认 license：MIT/Apache 可商用；标注 "仅学习交流" 的仓库先联系作者或换源。
 
 ---
 
 ## 5. API
+
+接口由 `api.py`（FastAPI）提供，出错时返回 `{"error": ...}`。
 
 | 方法 | 路径 | 说明 |
 |---|---|---|

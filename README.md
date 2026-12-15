@@ -23,25 +23,34 @@ AI for English Learning
 需要 Python 3.11 或更高版本。
 
 ```bash
-pip install sqlalchemy
+python3 -m pip install -r requirements.txt
 cd app
 python3 english_buddy.py
 ```
 
-然后打开 <http://127.0.0.1:8777>。
+然后打开 <http://127.0.0.1:8777>。这个地址同时提供原型页面和后端接口：首页是原型的「今日学习」页，今日队列、评分、学习偏好、文章列表和文章正文来自数据库，其余页面仍是演示数据；后端没启动时原型自动改用演示数据。
 
 第一次运行时会自动创建数据库，并写入示例单词和文章，不需要联网。
+
+运行接口测试：
+
+```bash
+cd app && python3 -m pytest
+```
 
 ## 目录
 
 ```
 .
 ├── app/                        原型应用
-│   ├── english_buddy.py        算法、接口、页面
+│   ├── english_buddy.py        算法、推荐、出题、词库导入（不含 HTTP）
+│   ├── api.py                  接口层（FastAPI），同时提供 prototype/ 下的页面
 │   ├── db/                     数据库访问
 │   └── README.md               原型的详细说明
 ├── docs/                       项目文档和调研文档
 ├── openspec/                   每个功能的规范、方案和任务
+├── prototype/                  Web 高保真原型（纯静态页面）
+├── requirements.txt            Python 依赖
 ├── AGENTS.md                   项目规则，AI 编程工具每次开始工作前读取
 ├── 维护规范.md                  开发流程、Git 操作、文档维护规则
 └── 技术选型决策清单.md          所有技术选型的结论和理由
@@ -54,7 +63,7 @@ python3 english_buddy.py
 | 语言 | Python 3.11+ |
 | 数据库访问 | SQLAlchemy |
 | 数据库 | SQLite，之后迁到 Postgres |
-| 后端框架 | FastAPI，原型尚未迁移 |
+| 后端框架 | FastAPI |
 | 前端 | Next.js，尚未开始 |
 
 每一项选型的理由和待验证的问题见[技术选型决策清单](技术选型决策清单.md)。
