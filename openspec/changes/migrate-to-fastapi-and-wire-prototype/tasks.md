@@ -14,8 +14,8 @@
 
 ## 3. 同一地址提供原型
 
-- [ ] 3.1 在 `app/api.py` 中把 `prototype/` 目录挂到根路径，确认 `/`、`/index.html`、`/styles.css`、`/mock.js`、`/api.js`、`/vocab.html` 都能访问
-- [ ] 3.2 在浏览器打开 `http://127.0.0.1:8777/`，确认六个页面和所有标签都能打开，没有控制台报错
+- [x] 3.1 在 `app/api.py` 中把 `prototype/` 目录挂到根路径，确认 `/`、`/index.html`、`/styles.css`、`/mock.js`、`/api.js`、`/vocab.html` 都能访问
+- [x] 3.2 在浏览器打开 `http://127.0.0.1:8777/`，确认六个页面和所有标签都能打开，没有控制台报错
 
 ## 4. 原型数据源切换
 
