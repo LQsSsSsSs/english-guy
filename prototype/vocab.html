@@ -150,7 +150,7 @@
     if (!state.book) return;
     var words = state.words.filter(function (w) { return w.books.indexOf(state.book.id) !== -1; });
     var head = '<div class="list-head"><h2 class="list-title">' + esc(state.book.title) +
-      "<small>" + esc(state.book.short) + " · 演示收录 " + words.length + " 词 · 点击单词看详情</small></h2>" +
+      "<small>" + esc(state.book.short || "") + " · 演示收录 " + words.length + " 词 · 点击单词看详情</small></h2>" +
       '<button class="btn btn-ghost" id="back-shelf">返回书架</button></div>';
     view.innerHTML = head + listHtml(words, "这本书", "这本书还没有收录单词");
   }
@@ -158,7 +158,8 @@
   async function openBook(bookId) {
     var book = null;
     state.exams.forEach(function (e) {
-      book = book || e.books.find(function (b) { return b.id === bookId; });
+      var found = e.books.find(function (b) { return b.id === bookId; });
+      if (found) book = Object.assign({ short: e.short }, found);
     });
     if (!book) return;
     var res = await API.fetchWords(bookId);

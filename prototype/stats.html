@@ -407,6 +407,7 @@
     btn.disabled = true;
     btn.textContent = "分析中…";
     resultEl.innerHTML = "";
+    renderSteps(0);
     var res = await API.fetchWeaknessAnalysis();
     data = res.data;
     for (var i = 0; i < data.steps.length; i++) {
