@@ -27,7 +27,9 @@ def init_db(seed_words, seed_articles):
     from . import models
 
     models.Base.metadata.create_all(engine)
-    # 放在函数内部导入，避免和 queries 互相导入
+    # 放在函数内部导入，避免和 queries、迁移互相导入
+    from .migrate import upgrade_head
     from .queries import seed_if_empty
 
+    upgrade_head()
     seed_if_empty(seed_words, seed_articles)

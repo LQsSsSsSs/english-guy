@@ -8,9 +8,17 @@ __pycache__/
 app/*.db
 *.db-journal
 
+# 完整 ECDICT 原文件不进仓库（约 66MB，且大部分行没有考试标签）
+/data/*
+!/data/exam-vocabulary.csv
+
 # 依赖
 node_modules/
 
 # 系统和工具的本地文件
 .DS_Store
 .deepeval/
+
+# 密钥：本地保存，不提交
+API（不上传github）/
+.env

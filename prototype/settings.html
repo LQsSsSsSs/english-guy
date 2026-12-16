@@ -95,10 +95,10 @@
 
       <div class="field">
         <div class="field-label">每日新词数
-          <span class="field-hint">拖动调整，明天生效</span>
+          <span class="field-hint">今日学习按这个数抽新词，最少 7 个</span>
         </div>
         <div class="range-row">
-          <input type="range" id="daily-new" min="5" max="30" step="1" value="10" aria-label="每日新词数">
+          <input type="range" id="daily-new" min="7" max="30" step="1" value="10" aria-label="每日新词数">
           <span class="range-value" id="daily-new-value">10<small> 个/天</small></span>
         </div>
       </div>
@@ -319,7 +319,7 @@
     var ratio = user.genRatio !== undefined ? user.genRatio : 50;
     genRatioInput.value = ratio;
     genRatioValue.innerHTML = ratio + "<small> %</small>";
-    dailyNewInput.value = user.dailyNew;
+    dailyNewInput.value = Math.max(7, Number(user.dailyNew) || 7);
     syncDailyNewLabel();
     initFontSize();
     initHighlight();

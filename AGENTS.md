@@ -56,8 +56,8 @@ python3 -m pip install -r requirements.txt
 # 启动服务（默认端口 8777）：同时提供原型页面和 /api/ 接口
 cd app && python3 english_buddy.py
 
-# 导入词库文本文件（第一个参数是文件路径，第二个是考试标签）
-cd app && python3 english_buddy.py ingest <文件路径> cet4
+# 导入 ECDICT 的 csv（考试标签在文件的 tag 字段里；可选的第二个参数是版本说明）
+cd app && python3 english_buddy.py ingest ../data/exam-vocabulary.csv [版本说明]
 
 # 运行接口测试（使用临时数据库，不碰 app/english_buddy.db）
 cd app && python3 -m pytest

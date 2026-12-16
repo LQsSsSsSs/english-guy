@@ -12,9 +12,11 @@ from .queries import (
     count_due,
     count_user_words,
     due_cards,
+    exam_book_stats,
     existing_heads,
     get_user,
     heads_tagged,
+    import_exam_words,
     known_heads,
     meanings_like,
     meanings_other_than,
@@ -28,6 +30,7 @@ from .queries import (
     word_by_head,
     word_forms,
     words_by_heads,
+    words_in_exam,
 )
 from .session import Session, init_db
 
@@ -36,10 +39,10 @@ __all__ = [
     "init_db",
     "add_article", "add_words", "article_by_id", "article_by_url", "cloze_distractors",
     "count_articles", "count_by_exam", "count_due", "count_user_words", "due_cards",
-    "existing_heads", "get_user", "heads_tagged", "known_heads", "meanings_like",
-    "meanings_other_than", "new_words", "recent_articles", "recent_learned",
-    "save_review", "seed_if_empty", "update_profile", "user_word", "word_by_head",
-    "word_forms", "words_by_heads",
+    "exam_book_stats", "existing_heads", "get_user", "heads_tagged", "import_exam_words",
+    "known_heads", "meanings_like", "meanings_other_than", "new_words", "recent_articles",
+    "recent_learned", "save_review", "seed_if_empty", "update_profile", "user_word",
+    "word_by_head", "word_forms", "words_by_heads", "words_in_exam",
 ]
 
 from .models import ArticleStatus, SavedExerciseSet, UserSetting

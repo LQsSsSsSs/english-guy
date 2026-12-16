@@ -18,165 +18,99 @@
 </aside>
 <main class="app-content">
   <div class="page-inner">
-
-    <div class="reveal" style="animation-delay:0ms">
-      <span class="eyebrow" id="deckDate">正在获取今日队列……</span>
-      <div class="headline-row">
-        <h1 class="page-title" style="margin-bottom:0"><span id="greetingText">你好</span>，<span id="greetName">……</span></h1>
-        <span class="tag tag-warn">连续学习 <span id="streakNum">--</span> 天</span>
-      </div>
+    <span class="eyebrow">Today</span>
+    <h1 class="page-title">今日学习</h1>
+    <p class="page-sub" id="pageSub">先看当前考试。其他词库在「换一本」里。</p>
+    <div id="bookArea">
+      <div id="featured"></div>
+      <details class="switch-book">
+        <summary>换一本</summary>
+        <div id="otherList" class="grid"></div>
+      </details>
     </div>
-
-    <div class="deck-strip reveal" style="animation-delay:80ms" aria-label="今日词量">
-      <span>新词 <b id="newCount">--</b></span>
-      <span>·</span>
-      <span>待学 <b id="leftCount">--</b></span>
-      <span>·</span>
-      <span class="is-done">已学 <b id="doneCount">--</b></span>
-      <span class="strip-rule"><i class="strip-fill" id="progressFill" style="width:0%"></i></span>
-      <span id="progressText">已学 0 / 0</span>
-    </div>
-
-    <section class="card reveal" style="animation-delay:240ms" id="flashcard">
-      <div id="cardBody" style="text-align:center; padding:32px 0; color:var(--text-sub); font-size:14px">正在装填今日卡片……</div>
-      <div class="grid" id="ratingRow" style="grid-template-columns:repeat(4, 1fr); gap:10px; margin-top:32px" hidden>
-        <button class="btn btn-rate" data-rating="1"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>忘了</button>
-        <button class="btn btn-rate" data-rating="2"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>想不起</button>
-        <button class="btn btn-rate" data-rating="3"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg>模糊</button>
-        <button class="btn btn-rate" data-rating="4"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>认识</button>
-      </div>
-      <p id="cardStatus" style="text-align:center; font-size:13px; color:var(--text-sub); margin-top:12px" hidden></p>
-    </section>
-
-    <div class="empty-state card reveal" style="animation-delay:240ms" id="doneState" hidden>
-      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
-      <h3 style="color:var(--text)">今日队列已完成</h3>
-      <p style="margin-bottom:20px">16 张卡片全部过完，记忆评分已提交。趁热打铁，去读一篇命中今天词汇的文章。</p>
-      <a class="btn btn-primary" href="articles.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>去读今天的文章</a>
-    </div>
-
   </div>
 </main>
 <script src="mock.js"></script>
 <script src="api.js"></script>
+<script src="study.js"></script>
 <script src="nav-active.js"></script>
 <script>
 (function () {
-  var state = { queue: [], newLen: 0, index: 0, done: 0, submitting: false };
-  var $ = function (id) { return document.getElementById(id); };
-
-  // 问候语：时段 + 姓名（DB.user）+ 连续天数（DB.user.streak）
-  var hour = new Date().getHours();
-  $("greetingText").textContent = hour < 12 ? "早上好" : hour < 18 ? "下午好" : "晚上好";
-  $("greetName").textContent = DB.user.name;
-  $("streakNum").textContent = DB.user.streak;
-
+  var exams = [
+    ["cet4", "四级", "CET-4"],
+    ["cet6", "六级", "CET-6"],
+    ["kaoyan", "考研", "考研"],
+    ["ielts", "雅思", "IELTS"],
+    ["toefl", "托福", "TOEFL"],
+  ];
   function esc(s) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
   }
-
-  function updateProgress() {
-    var total = state.queue.length;
-    var pct = total ? Math.round(state.done / total * 100) : 0;
-    $("progressText").textContent = "已学 " + state.done + " / " + total;
-    $("progressFill").style.width = pct + "%";
-    $("doneCount").textContent = state.done;
-    $("leftCount").textContent = Math.max(total - state.done, 0);
-  }
-
-  function setButtons(disabled) {
-    var row = $("ratingRow");
-    Array.prototype.forEach.call(row.querySelectorAll("button"), function (b) {
-      b.disabled = disabled;
-    });
-  }
-
-  function renderCard() {
-    var body = $("cardBody");
-    var row = $("ratingRow");
-    var status = $("cardStatus");
-    var word = state.queue[state.index];
-
-    var origin = state.index < state.newLen ? "新词" : "到期复习";
-    var no = state.index + 1;
-
-    body.innerHTML =
-      '<div class="fc-top">' +
-        '<span class="tag">' + origin + '</span>' +
-        '<span class="fc-no">第 ' + no + ' / ' + state.queue.length + ' 张</span>' +
-      '</div>' +
-      '<div class="fc-word">' + esc(word.head) + '</div>' +
-      '<div class="fc-phon">' +
-        '<span>' + esc(word.phonetic) + '</span>' +
-        '<span class="tag">' + esc(word.pos) + '</span>' +
-      '</div>' +
-      '<div class="fc-meaning">' + esc(word.meaning) + '</div>' +
-      '<blockquote class="fc-example">' + esc(word.example) + '</blockquote>';
-
-    status.hidden = true;
-    status.textContent = "";
-    row.hidden = false;
-    setButtons(false);
-  }
-
-  function showDone() {
-    $("flashcard").hidden = true;
-    var done = $("doneState");
-    done.hidden = false;
-    done.querySelector("p").textContent =
-      state.queue.length + " 张卡片全部过完，记忆评分已提交。趁热打铁，去读一篇命中今天词汇的文章。";
-  }
-
-  function rate(rating) {
-    if (state.submitting) return;
-    var word = state.queue[state.index];
-    state.submitting = true;
-    setButtons(true);
-    var status = $("cardStatus");
-    status.hidden = false;
-    status.textContent = "正在提交记忆评分……";
-
-    API.submitReview(word.id, rating).then(function (res) {
-      var gap = res.data.next_due_days;
-      showToast(gap === 0
-        ? "这张词还没记牢，10 分钟内会再见到它"
-        : "预计 " + gap + " 天后再见");
-
-      state.done += 1;
-      state.index += 1;
-      updateProgress();
-
-      if (state.index >= state.queue.length) {
-        showDone();
-      } else {
-        renderCard();
-      }
-      state.submitting = false;
-    });
-  }
-
-  // 载入今日队列
-  API.fetchDeck(DB.deck ? DB.deck.date : undefined).then(function (res) {
-    var deck = res.data;
-    state.queue = deck.newWords.concat(deck.reviewWords);
-    state.newLen = deck.newWords.length;
-
-    $("newCount").textContent = deck.newWords.length;
-    $("deckDate").textContent = "Daily Issue · " + deck.date;
-
-    updateProgress();
-    if (state.queue.length === 0) {
-      $("cardBody").innerHTML = "";
-      showDone();
-    } else {
-      renderCard();
+  function chainCard(item, featured, goal) {
+    var progress = Study.progress(item[0]);
+    var backend = Study.isLive(goal);   // 今天的队列来自后端
+    if (backend && !featured) {
+      // 后端的今日队列只针对一本词库，其他词库要先切换过去
+      return '<article class="card">' +
+        '<div class="eyebrow">' + esc(item[2]) + '</div>' +
+        '<h2 class="entry-title">' + esc(item[1]) + '</h2>' +
+        '<p class="page-sub">换到这本词库后，今天的复习和新词都从这本词库里取。</p>' +
+        '<div class="choice-bar"><button type="button" class="btn btn-primary" data-switch="' + item[0] + '">换到这本词库</button></div></article>';
     }
+    var pct = progress.total ? Math.round(progress.mastered / progress.total * 100) : 0;
+    if (!progress.total) {
+      return '<article class="card">' +
+        '<div class="eyebrow">' + esc(item[2]) + '</div>' +
+        '<h2 class="entry-title">' + esc(item[1]) + '</h2>' +
+        '<p class="page-sub">' + (backend ? "今天的词都学完了，可以换一本词库。" : "这本词库还没有词，暂时不能学。") + '</p></article>';
+    }
+    var plan = Study.chain(item[0]);
+    var reviewText = plan.reviewBusy ? (plan.waiting ? "还有 " + plan.waiting + " 个" : "还没做完") : "今天这一步完成";
+    var learnText = plan.reviewBusy ? "等复习做完" : (plan.learnBusy ? "还可学 " + plan.remain + " 个" : "今天这一步完成");
+    var readText = plan.reviewBusy || plan.learnBusy ? "等背词做完" : (plan.readBusy ? plan.pendingRead.length + " 个词还没读" : (plan.passages.length ? "今天这一步完成" : "今天这些词还没有配到段落"));
+    var action = plan.next === "review"
+      ? '<a class="btn btn-primary" data-start="' + item[0] + '" href="study.html?exam=' + item[0] + '&mode=review">' + (Study.hasRun(item[0], "review") ? "继续复习" : "开始复习") + "</a>"
+      : plan.next === "new"
+        ? '<a class="btn btn-primary" data-start="' + item[0] + '" href="study.html?exam=' + item[0] + '&mode=new">' + (Study.hasRun(item[0], "new") ? "继续新词" : "学习新词") + "</a>"
+        : plan.next === "read"
+          ? '<a class="btn btn-primary" href="passages.html?exam=' + item[0] + '">去阅读</a>'
+          : '<a class="btn btn-primary" href="stats.html">看今天的复盘</a>';
+    var steps = featured
+      ? '<ol class="chain">' +
+        '<li class="' + (plan.reviewBusy ? "" : "is-done") + '"><span>1 复习</span><span>' + reviewText + "</span></li>" +
+        '<li class="' + (!plan.reviewBusy && !plan.learnBusy ? "is-done" : "") + '"><span>2 新词</span><span>' + learnText + "</span></li>" +
+        '<li class="' + (!plan.reviewBusy && !plan.learnBusy && !plan.readBusy ? "is-done" : "") + '"><span>3 阅读</span><span>' + readText + "</span></li>" +
+        "</ol>"
+      : "";
+    var side = featured && plan.readingWords.length && plan.next !== "read" && plan.next !== "done"
+      ? '<a class="btn btn-ghost" href="passages.html?exam=' + item[0] + '">先看能读的词</a>'
+      : "";
+    return '<article class="card">' +
+      '<div class="eyebrow">' + esc(item[2]) + '</div>' +
+      '<h2 class="entry-title">' + esc(item[1]) + '</h2>' +
+      '<p class="page-sub" style="margin-bottom:12px">' + (progress.live
+        ? "今天共 " + progress.total + " 个词，已学完 " + progress.mastered + " 个"
+        : "已记忆 " + progress.mastered + " / " + progress.total) + "</p>" +
+      '<div class="deck-strip" style="margin-bottom:14px"><span class="strip-rule"><i class="strip-fill" style="width:' + pct + '%"></i></span></div>' +
+      steps +
+      '<div class="choice-bar">' + action + side + "</div></article>";
+  }
+  function render() {
+    var goal = Study.goalExam();
+    var featured = exams.filter(function (item) { return item[0] === goal; })[0] || exams[0];
+    var others = exams.filter(function (item) { return item[0] !== featured[0]; });
+    document.getElementById("featured").innerHTML = chainCard(featured, true, goal);
+    document.getElementById("otherList").innerHTML = others.map(function (item) { return chainCard(item, false, goal); }).join("");
+    document.getElementById("pageSub").textContent = "当前是" + featured[1] + "。今天按复习、新词、阅读这条链往下做。其他词库在「换一本」里。";
+  }
+  document.getElementById("bookArea").addEventListener("click", function (event) {
+    var button = event.target.closest("[data-switch]");
+    if (!button) return;
+    button.disabled = true;
+    API.updateProfile({ exam: button.dataset.switch }).then(function () { location.reload(); });
   });
-
-  // 评分按钮事件
-  Array.prototype.forEach.call($("ratingRow").querySelectorAll("button"), function (b) {
-    b.addEventListener("click", function () { rate(Number(b.dataset.rating)); });
-  });
+  render();
+  Study.loadBackend().then(render);
 })();
 </script>
 </body>

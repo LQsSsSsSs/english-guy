@@ -83,7 +83,21 @@ class FavoriteIn(BaseModel):
     favorite: bool
 
 
-# ---------- 接口 ----------
+# ---------- 词库 ----------
+@app.get("/api/books")
+def get_books():
+    return buddy.exam_books()
+
+
+@app.get("/api/books/{exam}/words")
+def get_book_words(exam: str, offset: int = 0, limit: int = 40):
+    page = buddy.exam_words(exam, offset, limit)
+    if page is None:
+        raise HTTPException(status_code=404, detail="not found")
+    return page
+
+
+# ---------- 学习 ----------
 @app.get("/api/state")
 def get_state():
     return buddy.get_state()

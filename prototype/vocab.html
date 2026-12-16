@@ -63,7 +63,10 @@
     read: "认识意思、能看懂文章，但写作和口语都用不出来",
   };
 
-  var state = { exams: [], words: [], book: null, menuId: null, tier: "speak" };
+  var state = {
+    exams: [], words: [], book: null, menuId: null, tier: "speak",
+    live: false, pageWords: [], offset: 0, limit: 40, total: 0,
+  };
   var $ = function (id) { return document.getElementById(id); };
 
   function esc(s) {
@@ -96,7 +99,10 @@
   }
 
   function renderShelf() {
-    $("shelf-view").innerHTML = state.exams.map(function (exam) {
+    var credit = state.live
+      ? '<p class="page-sub">考试词表来自 ECDICT（MIT），© Linwei。https://github.com/skywind3000/ECDICT</p>'
+      : "";
+    $("shelf-view").innerHTML = credit + state.exams.map(function (exam) {
       var inner = exam.books.length
         ? '<div class="shelf-books">' + exam.books.map(bookHtml).join("") + "</div>"
         : '<div class="shelf-empty">暂无词书</div>';
@@ -148,23 +154,37 @@
   function renderList() {
     var view = $("list-view");
     if (!state.book) return;
-    var words = state.words.filter(function (w) { return w.books.indexOf(state.book.id) !== -1; });
+    var words = state.pageWords;
+    var from = state.total ? state.offset + 1 : 0;
+    var to = Math.min(state.offset + words.length, state.total);
+    var pager = "";
+    if (state.total > state.limit) {
+      pager = '<div class="pager">' +
+        '<button class="btn" id="page-prev"' + (state.offset <= 0 ? " disabled" : "") + ">上一页</button>" +
+        '<span>' + from + "–" + to + " / " + state.total + "</span>" +
+        '<button class="btn" id="page-next"' + (state.offset + state.limit >= state.total ? " disabled" : "") + ">下一页</button></div>";
+    }
     var head = '<div class="list-head"><h2 class="list-title">' + esc(state.book.title) +
-      "<small>" + esc(state.book.short || "") + " · 演示收录 " + words.length + " 词 · 点击单词看详情</small></h2>" +
+      "<small>" + esc(state.book.short || "") + " · 共 " + state.total + " 词 · 点击单词看详情</small></h2>" +
       '<button class="btn btn-ghost" id="back-shelf">返回书架</button></div>';
-    view.innerHTML = head + listHtml(words, "这本书", "这本书还没有收录单词");
+    view.innerHTML = head + listHtml(words, "这本书", "这本书还没有收录单词") + pager;
   }
 
-  async function openBook(bookId) {
+  async function openBook(bookId, offset) {
     var book = null;
     state.exams.forEach(function (e) {
       var found = e.books.find(function (b) { return b.id === bookId; });
       if (found) book = Object.assign({ short: e.short }, found);
     });
     if (!book) return;
-    var res = await API.fetchWords(bookId);
+    var res = await API.fetchWords(bookId, offset || 0, state.limit);
     if (res.code !== 0) return;
-    mergeWords(res.data);
+    state.pageWords = res.data.words || [];
+    state.offset = res.data.offset || 0;
+    state.limit = res.data.limit || state.limit;
+    state.total = res.data.total || 0;
+    if (res.source === "demo") state.live = false;
+    mergeWords(state.pageWords);
     state.book = book;
     state.menuId = null;
     $("shelf-view").hidden = true;
@@ -208,6 +228,7 @@
     if (res.code !== 0) { showToast("归类失败，请重试"); return; }
     word.status = status;
     word.statusLabel = label(status);
+    if (state.live) API.rememberWord(word, "api");
     state.menuId = null;
     closeSheet();
     renderAll();
@@ -225,7 +246,7 @@
     var opts = MENU.concat(word.status === "learning" ? [] : ["learning"]).map(function (s) {
       return '<button class="opt-chip' + (s === word.status ? " is-current" : "") + '" data-sheet-status="' + s + '">' + label(s) + "</button>";
     }).join("");
-    var reviews = word.reviews.length
+    var reviews = (word.reviews || []).length
       ? '<ul class="review-list">' + word.reviews.map(function (r) {
           return "<li><span>" + esc(r.date) + "</span><span>评分 " + r.rating + " · " + esc(DB.ratingLabels[r.rating]) + "</span></li>";
         }).join("") + "</ul>"
@@ -241,7 +262,7 @@
           '<div class="sheet-meta">' + esc(word.phonetic) + " · " + esc(word.pos) + " · " + label(word.status) + "</div>" +
         "</div>" + '<button class="btn btn-ghost sheet-close" data-close>关闭</button></div>' +
         "<div>" + esc(word.meaning) + "</div>" +
-        '<p class="sheet-example">' + esc(word.example) + "</p>" +
+        '<p class="sheet-example">' + esc(word.example || "") + "</p>" +
         '<div class="sheet-label">调整归类</div><div class="status-options">' + opts + "</div>" +
         '<div class="sheet-label">复习记录</div>' + reviews +
       "</div>";
@@ -317,15 +338,26 @@
 
   $("list-view").addEventListener("click", function (e) {
     if (e.target.closest("#back-shelf")) showShelf();
+    if (e.target.closest("#page-prev") && state.book && state.offset > 0) {
+      openBook(state.book.id, state.offset - state.limit);
+    }
+    if (e.target.closest("#page-next") && state.book && state.offset + state.limit < state.total) {
+      openBook(state.book.id, state.offset + state.limit);
+    }
   });
 
   /* ===== 启动 ===== */
   (async function init() {
     var books = await API.fetchBooks();
     state.exams = books.data;
+    state.live = books.source === "api";
     renderShelf();
-    var res = await API.fetchWordsByStatus(["wrong", "fuzzy", "speak", "write", "read"]);
-    mergeWords(res.data);
+    if (state.live) {
+      mergeWords(API.cachedCollectedWords());
+    } else {
+      var res = await API.fetchWordsByStatus(["wrong", "fuzzy", "speak", "write", "read"]);
+      mergeWords(res.data);
+    }
     renderAll();
   })();
 })();

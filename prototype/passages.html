@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>词汇段落 · English Guy</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-page="articles">
+<aside class="app-nav">
+  <div class="brand"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>English Guy</div>
+  <a class="nav-item" data-nav="deck" href="index.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>今日学习</a>
+  <a class="nav-item" data-nav="vocab" href="vocab.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg>词库</a>
+  <a class="nav-item" data-nav="articles" href="passages.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>推荐阅读</a>
+  <a class="nav-item" data-nav="stats" href="stats.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg>学习复盘</a>
+  <a class="nav-item" data-nav="settings" href="settings.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>个性</a>
+  <div class="nav-foot">原型 · 数据为演示用</div>
+</aside>
+<main class="app-content">
+  <div class="page-inner">
+
+    <span class="eyebrow reveal">Today's Words</span>
+    <h1 class="page-title reveal" style="animation-delay:0ms">词汇段落</h1>
+    <p class="page-sub reveal" style="animation-delay:60ms" id="lead">用今天背过、记错或读错过的词，配上写好的播客段落。点进去做一道题，结果会写回这本词库。</p>
+    <div class="choice-bar" id="weakWords"></div>
+
+    <div class="grid" id="articleList" style="gap:0"></div>
+
+    <div class="empty-state card" id="emptyState" hidden>
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>
+      <h3 style="color:var(--text)">还没有可阅读的词</h3>
+      <p id="emptyCopy">先把今天的复习和新词做完。记过的词如果出现在演示段落里，会列在这里。</p>
+      <a class="btn btn-primary" href="index.html">回到今日学习</a>
+      <a class="btn btn-ghost" href="articles.html">去看推荐的文章</a>
+    </div>
+
+  </div>
+</main>
+<script src="mock.js"></script>
+<script src="api.js"></script>
+<script src="study.js"></script>
+<script src="nav-active.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+  }
+
+  function highlight(text, heads) {
+    var safe = esc(text);
+    heads.forEach(function (head) {
+      var pattern = new RegExp("(" + head.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig");
+      safe = safe.replace(pattern, "<mark>$1</mark>");
+    });
+    return safe;
+  }
+
+  var params = new URLSearchParams(location.search);
+  var exam = params.get("exam") || Study.goalExam();
+  function start() {
+  var plan = Study.chain(exam);
+  var words = plan.readingWords;
+  if (!words.length) {
+    $("articleList").innerHTML = "";
+    $("emptyState").hidden = false;
+    return;
+  }
+  $("weakWords").innerHTML = words.map(function (word) {
+    return '<span class="tag">' + esc(word.head) + "</span>";
+  }).join("");
+  var hits = plan.passages;
+  if (!hits.length) {
+    $("articleList").innerHTML = "";
+    $("emptyCopy").textContent = "这几个词还没有配到段落。";
+    $("emptyState").hidden = false;
+    return;
+  }
+  $("articleList").innerHTML = hits.map(function (passage, index) {
+    var no = (index + 1 < 10 ? "0" : "") + (index + 1);
+    return '<a class="entry" href="passage.html?exam=' + encodeURIComponent(exam) + "&i=" + passage.index + '">' +
+      '<div class="entry-no">' + no + "</div>" +
+      "<div>" +
+        '<h3 class="entry-title">' + esc(passage.title) + "</h3>" +
+        '<div class="entry-meta"><span>' + esc(passage.show) + '</span><span class="tag">点进去做题</span></div>' +
+        '<p class="passage">' + highlight(passage.text, passage.matched) + "</p>" +
+      "</div></a>";
+  }).join("");
+  }
+  Study.loadBackend().then(start, start);
+})();
+</script>
+</body>
+</html>

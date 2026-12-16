@@ -19,6 +19,8 @@ class Word(Base):
     frq = Column(Integer)
     exchange = Column(String)
     exams = Column(String)
+    source = Column(String)
+    source_version = Column(String)
 
 
 class User(Base):

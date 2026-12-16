@@ -96,26 +96,17 @@ score = 3.2 × 覆盖率 + 1.6 × 兴趣匹配 + 1.2 × 难度适配 + 0.6 × �
 
 ## 4. 换真实词库（关键一步）
 
-内置 61 个词只够看流程。真实使用请导入开源词库：
-
-| 来源 | 内容 | License | 用法 |
-|---|---|---|---|
-| **ECDICT** `github.com/skywind3000/ECDICT` | 77 万词条，含音标、释义、柯林斯星级、牛津3000、BNC/FRQ 词频、`exchange` 词形变化、`tag` 考试标签 | MIT | 下载 `stardict.csv` 后直接 `ingest`，**一个文件搞定全部所需字段** |
-| **kajweb/dict** | 四六级/考研/雅思/托福/SAT/GRE，含例句与考题 | 仓库自述 | 适合直接拿来做题库 |
-| **KyleBing/english-vocabulary** | CET4/6、考研、SAT，txt + json | 仓库自述 | json 直接 `ingest` |
-| **mahavivo/english-wordlists** | 四级六级专四专八、COCA 词频、TOEFL、GRE、柯林斯分级 | 仓库自述 | 适合做"分级" |
+内置 61 个词只够看流程。五本考试词表在仓库的 `data/exam-vocabulary.csv`（来自 [ECDICT](https://github.com/skywind3000/ECDICT)，MIT，© Linwei）。在 `app/` 下执行：
 
 ```bash
-# ECDICT（推荐，一步到位）
-python3 english_buddy.py ingest /path/to/stardict.csv cet6
-
-# 任意 json：["word", ...] 或 {"CET4": ["word", ...]} 或 [{"headWord":..., "trans":...}]
-python3 english_buddy.py ingest /path/to/cet4.json cet4
+python english_buddy.py ingest ../data/exam-vocabulary.csv ecdict-exam
 ```
 
-导入后 `GET /api/state` 返回的 `exams` 里能看到各考试词库规模变化，推荐打分的生词率也才有意义。
+完整的 `ecdict.csv`（约 77 万条）也可以用同一条命令导入，那个文件不放进仓库。
 
-> ⚠️ 商业化前逐一确认 license：MIT/Apache 可商用；标注 "仅学习交流" 的仓库先联系作者或换源。
+考试标签从 CSV 的 `tag` 读取。`cet4`、`cet6`、`ielts`、`toefl` 原样保存，考研的 `ky` 记为 `kaoyan`。没有这五个标签的行不入库。已有词头会合并释义和标签，已有的学习记录保留。不写入 `frq`、柯林斯星级和牛津标记。
+
+导入后词库页按五个考试各显示一本词表；`GET /api/state` 的 `exams` 里能看到词数。例句仍为空，等以后用 word-atlas 按词头补充。
 
 ---
 
@@ -125,6 +116,8 @@ python3 english_buddy.py ingest /path/to/cet4.json cet4
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
+| GET | `/api/books` | 五个考试的词书、词数和已学数 |
+| GET | `/api/books/{exam}/words` | 该考试的单词，`offset` 与 `limit` 分页 |
 | GET | `/api/state` | 画像 + 学习统计 + 各考试词库规模 + 文章来源比例 `gen_ratio` |
 | POST | `/api/profile` | 更新考试/行业/兴趣/每日新词，可选 `gen_ratio`（0 到 100 的整数，超出范围按 50） |
 | GET | `/api/deck` | 今日队列（到期复习 + 新词） |
@@ -148,7 +141,7 @@ python3 english_buddy.py ingest /path/to/cet4.json cet4
 
 ## 6. 已知局限（别假装没有）
 
-1. **词库只有 61 词** → 生词率不可信，推荐主要靠"覆盖率"起作用。导入 ECDICT 后正常。
+1. **未导入 ECDICT 时词库只有示例词** → 生词率不可信，推荐主要靠"覆盖率"起作用。导入后词表变全，推荐算法本身这次没有改。
 2. **文章抓取受网络影响**：无外网时只跑种子文章；抓正文用的是正则+HTMLParser，对部分站点会带进导航文本。
 3. **练习题量固定 3-4 道**，且没有难度分级（应该按 CEFR 或词频分层出题）。
 4. **口语题只出题不打分**：录音、ASR、发音评测都没做，这是 AI 层的第一块。
@@ -175,7 +168,7 @@ baseline 的价值就在于**每个 AI 接入点都已经有明确的函数位�
 
 ## 8. 建议的下一步（按投入产出排序）
 
-1. **导入 ECDICT + kajweb 词库**（半天）：数据一到位，推荐和练习立刻像个产品。
+1. **在本机执行 ECDICT 导入**（半天）：词库页和今日新词会改用五个考试的真实词表。推荐阅读的选文逻辑还没改。
 2. **文章源按行业分层**（1 天）：制造业/能源/政务各自配 3-5 个 RSS，兴趣匹配才有东西可匹配。
 3. **加"每日复盘"页**（1 天）：当天学了几词、读了几篇、错了哪几道——留存靠这个。
 4. **再上 LLM**：先只做「按词表生成定制短文」一件事，验证"覆盖率 80% 的文章是否真的更好读"。

@@ -11,7 +11,7 @@ English Buddy —— 英语学习产品 Baseline（无 AI 依赖）
 
 运行（在 app/ 目录下）：
   python3 english_buddy.py                 # 启动，浏览器打开 http://127.0.0.1:8777（原型页面 + /api 接口）
-  python3 english_buddy.py ingest x.json   # 导入开源词库
+  python3 english_buddy.py ingest ecdict.csv [版本说明]   # 导入 ECDICT 的考试词
   python3 english_buddy.py fetch           # 只抓一次文章（RSS）
 
 依赖：Python 3.11+，FastAPI，uvicorn，SQLAlchemy 2.x。数据库操作统一放在 db/ 目录，
@@ -20,7 +20,6 @@ HTTP 接口在 api.py。
 
 import csv
 import io
-import json
 import os
 import random
 import re
@@ -37,10 +36,27 @@ import db
 PORT = 8777
 
 EXAMS = ["cet4", "cet6", "kaoyan", "ielts", "toefl"]
+EXAM_BOOKS = [
+    ("cet4", "四级", "CET-4"),
+    ("cet6", "六级", "CET-6"),
+    ("kaoyan", "考研", "考研"),
+    ("ielts", "雅思", "IELTS"),
+    ("toefl", "托福", "TOEFL"),
+]
+# ECDICT 的 tag。考研在文件里通常写成 ky，这里同时接受项目内的名字。
+RAW_TAG_TO_EXAM = {
+    "cet4": "cet4",
+    "cet6": "cet6",
+    "ky": "kaoyan",
+    "kaoyan": "kaoyan",
+    "ielts": "ielts",
+    "toefl": "toefl",
+}
+HEAD_RE = re.compile(r"^[A-Za-z][A-Za-z'\- ]*$")
 
 # --------------------------------------------------------------------------
 # 1. 词表种子数据（head, 音标, 中文释义, 词性, 词频名次(越小越常用), exchange, 适用考试)
-#    真实使用时用 `ingest` 导入 ECDICT / KyleBing 词库即可整体替换。
+#    真实使用时用 `ingest` 导入 ECDICT 的考试词。
 # --------------------------------------------------------------------------
 SEED_WORDS = [
     ("maintain", "/meɪnˈteɪn/", "维护；维持", "v", 1800, "3:maintains/d:maintained/i:maintaining", "cet4 cet6 kaoyan"),
@@ -662,71 +678,107 @@ def _mutate(sentence):
 # --------------------------------------------------------------------------
 # 8. 词库导入
 # --------------------------------------------------------------------------
-def ingest_file(path, exam="cet4"):
+def _blank(value):
+    return (value or "").strip()
+
+
+def ingest_file(path, source_version=""):
+    """导入 ECDICT 的 CSV。考试标签来自 tag 字段，已有词头会被合并。"""
     if not os.path.exists(path):
         print("文件不存在:", path)
-        return 0
-    rows = []
-    ext = os.path.splitext(path)[1].lower()
-
-    if ext == ".csv":  # ECDICT stardict.csv
-        with open(path, "r", encoding="utf-8", errors="ignore", newline="") as f:
-            rd = csv.DictReader(f)
-            for r in rd:
-                tag = (r.get("tag") or "").lower()
-                if "cet4" not in tag and "cet6" not in tag and exam not in tag:
-                    continue
-                rows.append((r.get("word", ""), r.get("phonetic", ""), r.get("translation", ""),
-                             r.get("pos", ""), int(r.get("frq") or 0) or None,
-                             r.get("exchange", ""), tag))
-    elif ext == ".json":
-        data = json.load(open(path, encoding="utf-8"))
-        if isinstance(data, dict):
-            for key, val in data.items():
-                if isinstance(val, list):
-                    for it in val:
-                        if isinstance(it, str):
-                            rows.append((it, "", "", "", None, "", key.lower()))
-                        elif isinstance(it, dict):
-                            head = it.get("head") or it.get("word") or it.get("headWord") or ""
-                            rows.append((head, it.get("phonetic", ""),
-                                         it.get("trans") or it.get("translation") or "",
-                                         it.get("pos", ""), None, it.get("exchange", ""),
-                                         key.lower()))
-        elif isinstance(data, list):
-            for it in data:
-                if isinstance(it, str):
-                    rows.append((it, "", "", "", None, "", exam))
-                elif isinstance(it, dict):
-                    head = it.get("head") or it.get("word") or it.get("headWord") or ""
-                    rows.append((head, it.get("phonetic", ""),
-                                 it.get("trans") or it.get("translation") or "",
-                                 it.get("pos", ""), None, it.get("exchange", ""), exam))
-    else:  # txt：一行一个词，或 "word\tmeaning"
-        for line in open(path, encoding="utf-8", errors="ignore"):
-            line = line.strip()
-            if not line:
+        return None
+    if os.path.splitext(path)[1].lower() != ".csv":
+        print("只接受 ECDICT 的 csv 文件，不导入 json 或 txt。")
+        return None
+    version = source_version or os.path.basename(path)
+    kept = {}
+    skipped_no_exam = skipped_bad_head = 0
+    raw_tags = {}
+    with open(path, "r", encoding="utf-8-sig", errors="replace", newline="") as handle:
+        for row in csv.DictReader(handle):
+            exams = []
+            for token in _blank(row.get("tag")).lower().split():
+                exam = RAW_TAG_TO_EXAM.get(token)
+                if exam and exam not in exams:
+                    exams.append(exam)
+                    raw_tags[token] = raw_tags.get(token, 0) + 1
+            if not exams:
+                skipped_no_exam += 1
                 continue
-            parts = re.split(r"[\t,]", line, maxsplit=1)
-            rows.append((parts[0].strip(), "", parts[1].strip() if len(parts) > 1 else "",
-                         "", None, "", exam))
+            head = _blank(row.get("word")).lower()
+            if not head or not HEAD_RE.match(head):
+                skipped_bad_head += 1
+                continue
+            fields = {
+                "phonetic": _blank(row.get("phonetic")),
+                "meaning": _blank(row.get("translation")),
+                "pos": _blank(row.get("pos")),
+                "exchange": _blank(row.get("exchange")),
+            }
+            current = kept.get(head)
+            if current is None:
+                kept[head] = {"head": head, "exams": exams, "source": "ECDICT",
+                              "source_version": version, **fields}
+                continue
+            for exam in exams:
+                if exam not in current["exams"]:
+                    current["exams"].append(exam)
+            for key, value in fields.items():
+                if value and not current[key]:
+                    current[key] = value
+    result = db.import_exam_words(list(kept.values()))
+    counts = db.count_by_exam(EXAMS)
+    skipped = skipped_no_exam + skipped_bad_head
+    summary = {
+        "inserted": result["inserted"],
+        "updated": result["updated"],
+        "skipped": skipped,
+        "skipped_no_exam": skipped_no_exam,
+        "skipped_bad_head": skipped_bad_head,
+        "counts": counts,
+        "raw_tags": raw_tags,
+        "source_version": version,
+    }
+    print(
+        f"导入完成：新增 {summary['inserted']}，更新 {summary['updated']}，"
+        f"跳过 {skipped}（无考试标签 {skipped_no_exam}，词头不合法 {skipped_bad_head}）"
+    )
+    print("当前词数：" + " · ".join(f"{exam} {counts[exam]}" for exam in EXAMS))
+    if raw_tags:
+        print("读到的标签：" + "，".join(f"{tag} {raw_tags[tag]}" for tag in sorted(raw_tags)))
+    return summary
 
-    # 先查后写：已存在的词头跳过，文件内重复的词头只保留第一条
-    known = db.existing_heads()
-    batch = []
-    for head, ph, mean, pos, frq, ex, tags in rows:
-        head = (head or "").strip()
-        if not head or not re.match(r"^[A-Za-z][A-Za-z'\- ]*$", head):
-            continue
-        head = head.lower()
-        if head in known:
-            continue
-        known.add(head)
-        batch.append({"head": head, "phonetic": ph, "meaning": mean, "pos": pos,
-                      "frq": frq, "exchange": ex, "exams": tags or exam})
-    n = db.add_words(batch)
-    print(f"导入 {n} 条（文件 {os.path.basename(path)}）")
-    return n
+
+def exam_books(user_id=1):
+    """五个考试各至多一本词书。没有词的考试留空，页面显示「暂无词书」。"""
+    stats = {row["exam"]: row for row in db.exam_book_stats(user_id, EXAMS)}
+    exams = []
+    for exam, name, short in EXAM_BOOKS:
+        stat = stats[exam]
+        books = []
+        if stat["total"]:
+            books.append({
+                "id": exam,
+                "title": name,
+                "short": short,
+                "total": stat["total"],
+                "learned": stat["learned"],
+                "progress": round(stat["learned"] / stat["total"] * 100),
+            })
+        exams.append({"id": exam, "name": name, "short": short, "books": books})
+    return exams
+
+
+def exam_words(exam, offset=0, limit=40):
+    """一个考试的单词页。未知考试返回 None。"""
+    if exam not in EXAMS:
+        return None
+    page = db.words_in_exam(exam, offset, limit)
+    for word in page["words"]:
+        word["example"] = ""
+        word["reviews"] = []
+        word["books"] = [exam]
+    return page
 
 
 # --------------------------------------------------------------------------
@@ -939,7 +991,15 @@ def save_gen_ratio(value) -> None:
 def main():
     init_db()
     if len(sys.argv) > 1 and sys.argv[1] == "ingest":
-        ingest_file(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "cet4")
+        if len(sys.argv) < 3:
+            print("用法: python english_buddy.py ingest <ecdict.csv> [版本说明]")
+            return
+        version = sys.argv[3] if len(sys.argv) > 3 else ""
+        if version in EXAMS or version == "ky":
+            print("第二个参数是数据版本，不是考试标签。考试标签从 CSV 的 tag 字段读取。")
+            print("例如: python english_buddy.py ingest ecdict.csv ecdict-1.0.28")
+            return
+        ingest_file(sys.argv[2], version)
         return
     if len(sys.argv) > 1 and sys.argv[1] == "fetch":
         print("新增文章:", fetch_articles())

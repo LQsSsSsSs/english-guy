@@ -16,6 +16,9 @@ from .models import (
 )
 from .session import Session
 
+# 与 english_buddy.EXAMS 保持同一顺序
+EXAM_IDS = ("cet4", "cet6", "kaoyan", "ielts", "toefl")
+
 
 # ---------- 全局字典：词 ----------
 def count_words() -> int:
@@ -110,6 +113,92 @@ def add_words(rows) -> int:
     with Session() as s, s.begin():
         s.execute(insert(Word), list(rows))
     return len(rows)
+
+
+def join_exams(*groups) -> str:
+    """把多组考试标签合成稳定顺序的空格分隔字符串。"""
+    found = set()
+    for group in groups:
+        if not group:
+            continue
+        found.update(group.split() if isinstance(group, str) else group)
+    return " ".join(exam for exam in EXAM_IDS if exam in found)
+
+
+def import_exam_words(rows) -> dict:
+    """插入新词，或合并已有词的字典字段和考试标签。不改动学习记录。"""
+    inserted = updated = 0
+    with Session() as s, s.begin():
+        for start in range(0, len(rows), 400):
+            chunk = rows[start:start + 400]
+            found = {
+                word.head: word
+                for word in s.scalars(select(Word).where(Word.head.in_([row["head"] for row in chunk])))
+            }
+            new_rows = []
+            for row in chunk:
+                current = found.get(row["head"])
+                if current is None:
+                    new_rows.append({
+                        "head": row["head"],
+                        "phonetic": row["phonetic"],
+                        "meaning": row["meaning"],
+                        "pos": row["pos"],
+                        "frq": None,
+                        "exchange": row["exchange"],
+                        "exams": join_exams(row["exams"]),
+                        "source": row["source"],
+                        "source_version": row["source_version"],
+                    })
+                    inserted += 1
+                    continue
+                for field in ("phonetic", "meaning", "pos", "exchange"):
+                    if row[field]:
+                        setattr(current, field, row[field])
+                current.exams = join_exams(current.exams, row["exams"])
+                current.source = row["source"]
+                current.source_version = row["source_version"]
+                updated += 1
+            if new_rows:
+                s.execute(insert(Word), new_rows)
+    return {"inserted": inserted, "updated": updated}
+
+
+def exam_book_stats(user_id, exams) -> list:
+    """每个考试的词数，以及其中已有学习记录的词数。"""
+    out = []
+    with Session() as s:
+        for exam in exams:
+            cond = Word.exams.contains(exam)
+            total = s.scalar(select(func.count()).select_from(Word).where(cond)) or 0
+            learned = s.scalar(
+                select(func.count())
+                .select_from(Word)
+                .join(UserWord, and_(UserWord.word_id == Word.id, UserWord.user_id == user_id))
+                .where(cond)
+            ) or 0
+            out.append({"exam": exam, "total": total, "learned": learned})
+    return out
+
+
+def words_in_exam(exam, offset, limit) -> dict:
+    """按词头升序分页返回一个考试里的词。"""
+    offset = max(0, int(offset))
+    limit = min(100, max(1, int(limit)))
+    cond = Word.exams.contains(exam)
+    with Session() as s:
+        total = s.scalar(select(func.count()).select_from(Word).where(cond)) or 0
+        rows = s.scalars(
+            select(Word).where(cond).order_by(Word.head).offset(offset).limit(limit)
+        ).all()
+        words = [{
+            "id": word.id,
+            "head": word.head,
+            "phonetic": word.phonetic or "",
+            "pos": word.pos or "",
+            "meaning": word.meaning or "",
+        } for word in rows]
+    return {"total": total, "offset": offset, "limit": limit, "words": words}
 
 
 # ---------- 全局字典：文章 ----------
@@ -209,12 +298,12 @@ def due_cards(user_id, today, limit) -> list:
 
 
 def new_words(user_id, exam, need) -> list:
-    """该用户还没学过、属于目标考试的新词，按词频从常用到少见排列。"""
+    """该用户还没学过、属于目标考试的新词，按词头字母序排列。"""
     stmt = (
         select(Word)
         .outerjoin(UserWord, and_(UserWord.word_id == Word.id, UserWord.user_id == user_id))
         .where(UserWord.word_id.is_(None), Word.exams.contains(exam))
-        .order_by(Word.frq.is_(None), Word.frq)
+        .order_by(Word.head)
         .limit(need)
     )
     with Session() as s:
