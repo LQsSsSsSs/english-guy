@@ -23,6 +23,14 @@
     <h1 class="page-title reveal" style="animation-delay:0ms">推荐阅读</h1>
     <p class="page-sub reveal" style="animation-delay:60ms">按你最近背的词和兴趣挑选，点击文章即可阅读并做配套的读听说练习。</p>
 
+    <div class="reveal" style="animation-delay:80ms;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:4px">
+      <span id="list-count" style="font-size:13px;color:var(--text-sub)"></span>
+      <span style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-ghost" id="restore-btn" title="恢复之前清空的文章，并抓取新文章">再次推荐</button>
+        <button class="btn btn-danger" id="clear-btn" title="只保留已收藏的文章，其余文章不再推荐">清空推荐</button>
+      </span>
+    </div>
+
     <div class="grid" id="articleList" style="gap:0"></div>
 
     <div class="empty-state card" id="emptyState" hidden>
@@ -74,25 +82,29 @@
         return '<span class="tag">' + esc(r) + '</span>';
       }).join(" ");
       var no = (i + 1 < 10 ? "0" : "") + (i + 1);
+      var fav = '<button class="btn btn-ghost fav-btn" data-id="' + a.id + '" aria-pressed="' + (a.favorite ? "true" : "false") +
+        '" title="' + (a.favorite ? "取消收藏" : "收藏这篇文章") + '">' + (a.favorite ? "已收藏" : "收藏") + "</button>";
 
       html +=
         '<article class="entry reveal" style="animation-delay:' + (120 + i * 60) + 'ms" role="link" tabindex="0" data-id="' + a.id + '">' +
           '<div class="entry-no">' + no + '</div>' +
           '<div>' +
-            '<h3 class="entry-title">' + esc(a.title) + '</h3>' +
+            '<h3 class="entry-title">' + esc(a.title) + "</h3>" +
             '<div class="entry-meta">' +
               '<span>' + esc(a.source) + '</span>' +
               '<span>' + fmtDate(a.published) + '</span>' +
               '<span>' + a.wordcount + ' words</span>' +
               '<span class="tag tag-primary">' + esc(a.difficulty) + '</span>' +
               '<span class="tag">' + esc(a.category) + '</span>' +
+              fav +
             '</div>' +
             '<div class="entry-hits">命中词：' + hits + '</div>' +
             '<div class="entry-reasons">' + reasons + '</div>' +
           '</div>' +
-        '</article>';
+        "</article>";
     });
     $("articleList").innerHTML = html;
+    $("list-count").textContent = "共 " + list.length + " 篇 · 已收藏 " + list.filter(function (a) { return a.favorite; }).length + " 篇";
 
     Array.prototype.forEach.call($("articleList").querySelectorAll("article"), function (el) {
       var go = function () { location.href = "article.html?id=" + el.dataset.id; };
@@ -101,18 +113,57 @@
         if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); }
       });
     });
+    // 收藏按钮：不触发进入文章
+    $("articleList").querySelectorAll(".fav-btn").forEach(function (btn) {
+      btn.addEventListener("click", async function (e) {
+        e.stopPropagation();
+        var on = btn.getAttribute("aria-pressed") === "true";
+        var res = await API.setArticleFavorite(Number(btn.dataset.id), !on);
+        if (res.code !== 0) { showToast(res.message || "操作失败，请稍后重试"); return; }
+        // 已收藏的排最前：重新取一次列表
+        load();
+        showToast(on ? "已取消收藏" : "已收藏");
+      });
+      btn.addEventListener("keydown", function (e) { e.stopPropagation(); });
+    });
   }
+
+  function load() {
+    return API.fetchArticles().then(function (res) {
+      if (res.code === 0 && res.data && res.data.length) {
+        $("emptyState").hidden = true;
+        renderArticles(res.data);
+      } else {
+        $("articleList").innerHTML = "";
+        $("list-count").textContent = "";
+        $("emptyState").hidden = false;
+      }
+    });
+  }
+
+  function fail(res) {
+    showToast((res && res.message) || "操作失败，请稍后重试");
+  }
+
+  $("clear-btn").addEventListener("click", async function () {
+    if (!window.confirm("清空后只保留已收藏的文章，其余文章不再推荐（文章不会被删除）。确定清空吗？")) return;
+    var res = await API.skipArticles();
+    if (res.code !== 0) { fail(res); return; }
+    await load();
+    showToast("已清空，保留了已收藏的文章");
+  });
+
+  $("restore-btn").addEventListener("click", async function () {
+    var res = await API.restoreArticles();
+    if (res.code !== 0) { fail(res); return; }
+    await load();
+    showToast("已恢复之前清空的文章，正在后台抓取新文章");
+  });
 
   renderSkeleton();
 
-  API.fetchArticles().then(function (res) {
-    if (res.code === 0 && res.data && res.data.length) {
-      renderArticles(res.data);
-      showToast("为你准备了 " + res.data.length + " 篇文章");
-    } else {
-      $("articleList").innerHTML = "";
-      $("emptyState").hidden = false;
-    }
+  load().then(function () {
+    showToast("为你准备了 " + $("articleList").querySelectorAll("article").length + " 篇文章");
   });
 })();
 </script>

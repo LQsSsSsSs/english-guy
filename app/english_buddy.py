@@ -487,11 +487,15 @@ def recommend(user_id, limit=6):
     lem = Lemmatizer(db.word_forms())
     target = recent_learned(user_id)
     known = known_words(user_id) | set(target) | assumed_known(user.exam)
+    statuses = {st["article_id"]: st for st in db.article_statuses(user_id)}
     out = []
     for a in db.recent_articles():
+        st = statuses.get(a.id)
+        if st and st["skipped_at"]:
+            continue                      # 用户已略过的文章不再推荐
         s = score_article(a, target, known, user.interests, lem)
-        out.append({**db.to_dict(a), **s})
-    out.sort(key=lambda x: -x["score"])
+        out.append({**db.to_dict(a), **s, "favorite": bool(st and st["favorite"])})
+    out.sort(key=lambda x: (not x["favorite"], -x["score"]))   # 已收藏的排最前
     return out[:limit], target
 
 
@@ -535,7 +539,7 @@ def build_exercises(user_id, article_id, seed=None):
         blanked = re.sub(rf"\b{w['head']}\w*\b", "______", sent, count=1, flags=re.I)
         if blanked == sent:
             return None
-        return {"type": "cloze", "word": w["head"], "meaning": w["meaning"],
+        return {"type": "cloze", "word": w["head"], "word_id": w["id"], "meaning": w["meaning"],
                 "sentence": blanked, "options": options, "answer": w["head"]}
 
     cloze, used = [], set()
@@ -606,8 +610,8 @@ def build_exercises(user_id, article_id, seed=None):
         if len(opts) < 4:
             continue
         rnd.shuffle(opts)
-        meaning.append({"type": "meaning", "word": w["head"], "options": opts,
-                        "answer": w["meaning"]})
+        meaning.append({"type": "meaning", "word": w["head"], "word_id": w["id"],
+                        "options": opts, "answer": w["meaning"]})
 
     # --- 4) 口语题：目标词 + 文章话题
     user = db.get_user(user_id)
@@ -735,7 +739,8 @@ def get_state(user_id=1):
     by_exam = db.count_by_exam(EXAMS)
     arts = db.count_articles()
     return {"user": u, "learned": learned, "due": due, "articles": arts,
-            "exams": by_exam, "industries": INDUSTRIES, "today": date.today().isoformat()}
+            "exams": by_exam, "industries": INDUSTRIES, "today": date.today().isoformat(),
+            "gen_ratio": int(db.get_setting(user_id, "gen_ratio", "50"))}
 
 
 def get_deck(user_id=1, limit=None):
@@ -770,7 +775,165 @@ def get_article(article_id, user_id=1):
             hits.append(l)
     out = db.to_dict(a)
     out["hits"] = hits
+    st = next((s for s in db.article_statuses(user_id) if s["article_id"] == article_id), None)
+    out["favorite"] = bool(st and st["favorite"])
     return out
+
+
+# --------------------------------------------------------------------------
+# 10. 读后练习的保存与判分、查词、文章收藏与略过、来源比例
+# --------------------------------------------------------------------------
+GEN_RATIO_RANGE = range(0, 101)
+TYPE_TITLES = {"cloze": "选词填空", "tf": "判断正误", "meaning": "词义理解", "speaking": "口语表达"}
+# 作答前发给浏览器的提示；不透露答案
+TYPE_HINTS = {"cloze": "从选项中选出最适合填入空白处的单词。",
+              "tf": "判断这句话是否与原文一致。",
+              "meaning": "选出这个词的正确中文释义。",
+              "speaking": "按提示口头回答，尽量用上目标词。"}
+
+
+def _now() -> str:
+    return datetime.now().isoformat(timespec="seconds")
+
+
+def _exercise_payload(raw) -> dict:
+    """把 build_exercises 的结果整理成一套带编号的题（含答案，只在数据库里保存）。"""
+    exs = []
+    for i, it in enumerate(raw["cloze"], 1):
+        exs.append({"eid": f"c{i}", "type": "cloze", "word": it["word"], "word_id": it["word_id"],
+                    "stem": it["sentence"], "options": list(it["options"]),
+                    "answer": it["options"].index(it["answer"]),
+                    "explain": f"正确答案是 {it['word']}：{it['meaning']}"})
+    for i, it in enumerate(raw["tf"], 1):
+        answer = 0 if it["answer"] else 1
+        exs.append({"eid": f"t{i}", "type": "tf", "stem": it["statement"],
+                    "options": ["正确", "错误"], "answer": answer, "explain": it["hint"]})
+    for i, it in enumerate(raw["meaning"], 1):
+        exs.append({"eid": f"m{i}", "type": "meaning", "word": it["word"], "word_id": it["word_id"],
+                    "stem": f"「{it['word']}」的中文意思是：", "options": list(it["options"]),
+                    "answer": it["options"].index(it["answer"]),
+                    "explain": f"「{it['word']}」：{it['answer']}"})
+    speaking = raw["speaking"][0] if raw["speaking"] else None
+    if speaking:
+        exs.append({"eid": "s1", "type": "speaking", "stem": "", "options": [],
+                    "prompts": speaking["prompts"], "target_words": speaking["target_words"],
+                    "rubric": speaking["rubric"]})
+    return {"article": raw["article"], "target_words": raw["target_words"], "exercises": exs}
+
+
+def _public_set(payload) -> dict:
+    """发给浏览器的内容：去掉答案，每道题带编号。"""
+    items = []
+    for it in payload["exercises"]:
+        pub = {"eid": it["eid"], "type": it["type"], "title": TYPE_TITLES[it["type"]], "stem": it["stem"]}
+        if it["type"] == "speaking":
+            pub.update({"prompts": it["prompts"], "target_words": it["target_words"],
+                        "rubric": it["rubric"]})
+        else:
+            pub["options"] = list(it["options"])
+            pub["explain"] = TYPE_HINTS[it["type"]]   # 作答前的提示，不透露答案
+        items.append(pub)
+    return {"article": payload["article"], "target_words": payload["target_words"],
+            "exercises": items}
+
+
+def get_exercise_set(user_id, article_id, new=False):
+    """返回用户在这篇文章上已保存的一套题；没有（或要求换新的）时生成并保存。文章不存在返回 None。"""
+    if db.article_by_id(article_id) is None:
+        return None
+    row = None if new else db.latest_exercise_set(user_id, article_id)
+    if row is None:
+        payload = _exercise_payload(build_exercises(user_id, article_id))
+        row = {"id": db.save_exercise_set(user_id, article_id, payload, _now()), "payload": payload}
+    return {"set_id": row["id"], **_public_set(row["payload"])}
+
+
+def grade_exercise(user_id, set_id, eid, choice):
+    """按保存的题判分并写入答题记录。题目不存在或不属于该用户时返回 None。"""
+    row = db.exercise_set_by_id(set_id)
+    if row is None or row["user_id"] != user_id:
+        return None
+    it = next((x for x in row["payload"]["exercises"] if x["eid"] == eid and x["type"] != "speaking"), None)
+    if it is None:
+        return None
+    try:
+        choice = int(choice)
+    except (TypeError, ValueError):
+        choice = -1
+    first = db.answered_choices(user_id, set_id).get(eid)
+    repeated = first is not None
+    correct = (first if repeated else choice) == it["answer"]
+    if not repeated:
+        db.add_answer_log(user_id, "exercise", set_id, int(correct), {"eid": eid, "choice": choice}, _now())
+    return {"correct": correct, "answer": it["options"][it["answer"]], "answer_index": it["answer"],
+            "explain": it["explain"], "word": it.get("word"), "word_id": it.get("word_id"),
+            "repeated": repeated}
+
+
+def request_due_today(word_id):
+    """把一个词的到期时间改成今天；单词不存在返回 False。"""
+    if db.word_by_id(word_id) is None:
+        return False
+    db.set_due_today(1, word_id, date.today().isoformat(), _now())
+    return True
+
+
+def _word_pattern(head, exchange) -> str:
+    """匹配某个词及其词形的正则。"""
+    forms = [head] + [f.strip() for part in (exchange or "").split("/") if ":" in part
+                      for f in part.split(":", 1)[1].split(",") if f.strip()]
+    alt = "|".join(re.escape(f) for f in dict.fromkeys(forms))
+    return r"\b(?:" + alt + r")\b"
+
+
+def lookup_word(form):
+    """按原形查词库，例句取自已保存的文章（最多三句）。词库里没有时 found 为 False。"""
+    form = normalise_form(form)[:40]
+    lem = Lemmatizer(db.word_forms())
+    head = lem.lemma(form)
+    row = db.word_by_head(head)
+    if row is None:
+        return {"found": False, "form": form}
+    w = db.to_dict(row)
+    pattern = _word_pattern(w["head"], w["exchange"])
+    examples = []
+    # 用去掉最后一个字母的词干做筛选，这样只出现变形（如 factories）的文章也能找到
+    for a in db.articles_with_text(w["head"][:-1] if len(w["head"]) > 3 else w["head"]):
+        for s in _sentences(a.content):
+            if re.search(pattern, s, re.I) and s.strip() not in examples:
+                examples.append(s.strip())
+                if len(examples) >= 3:
+                    break
+        if len(examples) >= 3:
+            break
+    return {"found": True, "head": w["head"], "phonetic": w["phonetic"], "pos": w["pos"],
+            "meaning": w["meaning"], "examples": examples}
+
+
+def set_favorite(article_id, favorite) -> bool:
+    if db.article_by_id(article_id) is None:
+        return False
+    db.set_article_favorite(1, article_id, bool(favorite))
+    return True
+
+
+def skip_recommendations() -> int:
+    """把当前推荐列表里未收藏的文章标记为已略过。"""
+    articles, _ = recommend(1)
+    return db.skip_articles(1, [a["id"] for a in articles if not a["favorite"]], _now())
+
+
+def restore_recommendations() -> int:
+    """取消全部略过标记，并在后台抓取一次新文章。"""
+    count = db.restore_articles(1)
+    start_bg_fetch()
+    return count
+
+
+def save_gen_ratio(value) -> None:
+    """来源比例是 0 到 100 的整数（百分比）；其他取值按 50 保存。"""
+    ratio = int(value) if isinstance(value, int) and not isinstance(value, bool) else 50
+    db.set_setting(1, "gen_ratio", ratio if ratio in GEN_RATIO_RANGE else 50)
 
 
 def main():

@@ -70,9 +70,20 @@ class ProfileIn(BaseModel):
     industry: str = "manufacturing"
     interests: str = ""
     daily_new: int = 10
+    gen_ratio: int | None = None       # 文章来源比例：AI 生成文章所占百分比，不传则保持原值
 
 
-# ---------- 九个接口 ----------
+class AnswerIn(BaseModel):
+    set_id: int
+    eid: str
+    answer: int
+
+
+class FavoriteIn(BaseModel):
+    favorite: bool
+
+
+# ---------- 接口 ----------
 @app.get("/api/state")
 def get_state():
     return buddy.get_state()
@@ -91,6 +102,8 @@ def post_review(body: ReviewIn):
 @app.post("/api/profile")
 def post_profile(body: ProfileIn):
     db.update_profile(1, body.exam, body.industry, body.interests, body.daily_new)
+    if body.gen_ratio is not None:
+        buddy.save_gen_ratio(body.gen_ratio)
     return {"ok": True}
 
 
@@ -110,10 +123,59 @@ def get_article(article_id: int):
 
 @app.get("/api/article/{article_id}/exercises")
 def get_exercises(article_id: int):
-    exercises = buddy.build_exercises(1, article_id)
-    if exercises is None:
+    data = buddy.get_exercise_set(1, article_id)
+    if data is None:
         raise HTTPException(status_code=404, detail="not found")
-    return exercises
+    return data
+
+
+@app.post("/api/article/{article_id}/exercises")
+def post_exercises(article_id: int):
+    """为这篇文章生成并保存新的一套题（「再来一组」）。"""
+    data = buddy.get_exercise_set(1, article_id, new=True)
+    if data is None:
+        raise HTTPException(status_code=404, detail="not found")
+    return data
+
+
+@app.post("/api/exercise/answer")
+def post_exercise_answer(body: AnswerIn):
+    result = buddy.grade_exercise(1, body.set_id, body.eid, body.answer)
+    if result is None:
+        raise HTTPException(status_code=404, detail="not found")
+    return result
+
+
+@app.post("/api/word/{word_id}/due-today")
+def post_due_today(word_id: int):
+    if not buddy.request_due_today(word_id):
+        raise HTTPException(status_code=404, detail="not found")
+    return {"ok": True, "word_id": word_id}
+
+
+# ---------- 查词 ----------
+@app.get("/api/word/{form}")
+def get_word(form: str):
+    return buddy.lookup_word(form)
+
+
+# ---------- 文章收藏、清空推荐、再次推荐 ----------
+@app.post("/api/article/{article_id}/favorite")
+def post_favorite(article_id: int, body: FavoriteIn):
+    if not buddy.set_favorite(article_id, body.favorite):
+        raise HTTPException(status_code=404, detail="not found")
+    return {"ok": True}
+
+
+@app.post("/api/articles/skip")
+def post_skip():
+    return {"ok": True, "skipped": buddy.skip_recommendations()}
+
+
+@app.post("/api/articles/restore")
+def post_restore():
+    buddy.restore_recommendations()
+    return {"ok": True}
 
 
 @app.post("/api/fetch")

@@ -117,6 +117,19 @@
         </div>
       </div>
 
+      <div class="field">
+        <div class="field-label">AI 生成文章的比例
+          <span class="field-hint">生成文章尚未开放，调整后先保存、暂不生效</span>
+        </div>
+        <div class="range-row">
+          <input type="range" id="gen-ratio" min="0" max="100" step="1" value="50" aria-label="AI 生成文章的比例">
+          <span class="range-value" id="gen-ratio-value">50<small> %</small></span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-sub);margin-top:6px">
+          <span>0% 全部抓取</span><span>100% 全部生成</span>
+        </div>
+      </div>
+
       <button type="submit" class="btn btn-primary" id="save-btn">保存设置</button>
     </form>
 
@@ -197,6 +210,8 @@
 
   var examGroup = document.getElementById("exam-group");
   var interestGroup = document.getElementById("interest-group");
+  var genRatioInput = document.getElementById("gen-ratio");
+  var genRatioValue = document.getElementById("gen-ratio-value");
   var dailyNewInput = document.getElementById("daily-new");
   var dailyNewValue = document.getElementById("daily-new-value");
   var saveBtn = document.getElementById("save-btn");
@@ -232,6 +247,9 @@
   }
   bindChipToggle(examGroup, false);
   bindChipToggle(interestGroup, true);
+  genRatioInput.addEventListener("input", function () {
+    genRatioValue.innerHTML = genRatioInput.value + "<small> %</small>";
+  });
 
   /* ===== 每日新词数滑块 ===== */
   function syncDailyNewLabel() {
@@ -246,6 +264,7 @@
     if (!exam) { showToast("请先选择考试目标"); return; }
     var interests = getSelectedValues(interestGroup);
     if (!interests.length) { showToast("至少保留一个兴趣话题"); return; }
+    var ratio = genRatioInput.value;
 
     saveBtn.disabled = true;
     saveBtn.textContent = "保存中…";
@@ -254,6 +273,7 @@
         exam: exam,
         daily_new: Number(dailyNewInput.value),
         interests: interests,
+        gen_ratio: Number(ratio),
       });
       if (res.code === 0) {
         showToast("已保存");
@@ -296,6 +316,9 @@
     var user = window.DB.user;
     setChipSelected(examGroup, EXAMS.indexOf(user.exam) !== -1 ? user.exam : "cet4", false);
     setChipSelected(interestGroup, user.interests, true);
+    var ratio = user.genRatio !== undefined ? user.genRatio : 50;
+    genRatioInput.value = ratio;
+    genRatioValue.innerHTML = ratio + "<small> %</small>";
     dailyNewInput.value = user.dailyNew;
     syncDailyNewLabel();
     initFontSize();

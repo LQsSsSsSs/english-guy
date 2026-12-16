@@ -2,7 +2,9 @@
    数据源开关决定数据从哪里来：
      "auto"（默认）先请求后端（/api/...），后端没启动或请求失败时改用演示数据；
      "demo" 完全不请求后端，只用 mock.js 里的演示数据。
-   已接后端的函数：fetchDeck、submitReview、updateProfile、fetchArticles、fetchArticle。
+   已接后端的函数：fetchDeck、submitReview、updateProfile、loadProfile、fetchArticles、fetchArticle、
+   fetchExercises、submitAttempt、startNewExerciseSet、requestDueToday、lookupWord、
+   setArticleFavorite、skipArticles、restoreArticles。
    其余函数仍是演示数据或浏览器本地存储，等后端有了对应接口再接。 */
 
 var DATA_SOURCE = "auto";
@@ -28,18 +30,41 @@ async function fromBackend(path, convert, fallback, options) {
   }
 }
 
-// 后端的学习偏好（考试、行业、兴趣、每日新词），保存时整体提交，缺的字段保持原值
+function post(path, body) {
+  return request(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body || {}),
+  });
+}
+
+var BACKEND_DOWN = "后端未启动，请稍后重试";
+
+// 只能由后端完成的操作（没有演示数据可以代替）：后端不可用时返回 code 不为 0，不改动任何数据
+async function mustBackend(run) {
+  if (DATA_SOURCE === "demo") return { code: 1, message: "演示模式不支持这项操作" };
+  try {
+    return { code: 0, data: await run() };
+  } catch (err) {
+    console.warn("[api.js] 后端不可用，操作未生效：" + (err.message || err));
+    return { code: -1, message: BACKEND_DOWN };
+  }
+}
+
+// 后端的学习偏好（考试、行业、兴趣、每日新词、文章来源比例），保存时整体提交，缺的字段保持原值
 var profile = null;
 
 // GET /api/state → 取出学习偏好，写回 DB.user 供页面回填表单
 async function loadProfile() {
   if (DATA_SOURCE !== "demo") {
     try {
-      var u = (await request("/api/state")).user || {};
-      profile = { exam: u.exam, industry: u.industry, interests: u.interests, daily_new: u.daily_new };
+      var res = await request("/api/state");
+      var u = res.user || {};
+      profile = { exam: u.exam, industry: u.industry, interests: u.interests, daily_new: u.daily_new, gen_ratio: res.gen_ratio };
       window.DB.user.exam = u.exam;
       window.DB.user.dailyNew = u.daily_new;
       window.DB.user.interests = String(u.interests || "").split(",").filter(Boolean);
+      window.DB.user.genRatio = res.gen_ratio;
     } catch (err) {
       console.warn("[api.js] 后端不可用，学习偏好使用演示数据：（" + (err.message || err) + "）");
     }
@@ -78,6 +103,7 @@ function convertArticle(article) {
     wordcount: article.wordcount,
     difficulty: article.difficulty || "",
     published: (article.published || article.fetched_at || "").slice(0, 10),
+    favorite: !!article.favorite,
     hits: hits,
     reasons: article.reasons && article.reasons.length ? article.reasons : ["命中近期所学 " + hits.length + " 个词"],
     paragraphs: String(article.content || "").split(/\n\s*\n/).map(function (s) { return s.trim(); }).filter(Boolean),
@@ -141,21 +167,65 @@ async function fetchArticle(id) {
   return fromBackend("/api/article/" + Number(id), convertArticle, fallback);
 }
 
-// GET /v1/articles/{id}/exercises → 四类练习
+// GET /api/article/{id}/exercises → { set_id, exercises[] }；后端不可用时改用演示题（demo: true）
+// 每道题：{ eid, type, title, stem, options[], explain, demo }；口语题另有 prompts[]、target_words[]、rubric[]
 async function fetchExercises(articleId) {
-  await delay(600);
-  // TODO: replace with fetch(`/v1/articles/${articleId}/exercises`)
-  const list = window.DB.exercises.filter((e) => e.articleId === Number(articleId));
-  return { code: 0, data: list };
+  var fallback = async function () {
+    await delay(600);
+    var list = window.DB.exercises.filter((e) => e.articleId === Number(articleId)).map(function (e, i) {
+      return Object.assign({}, e, { eid: "d" + i, demo: true, demoIndex: window.DB.exercises.indexOf(e) });
+    });
+    return { code: 0, data: { set_id: null, exercises: list, demo: true } };
+  };
+  return fromBackend("/api/article/" + Number(articleId) + "/exercises", function (data) {
+    return { set_id: data.set_id, exercises: data.exercises || [], demo: false };
+  }, fallback);
 }
 
-// POST /v1/exercises/{id}/attempts { item_index, answer } → { correct }
-async function submitAttempt(exerciseIndex, answer) {
-  await delay(500);
-  // TODO: replace with fetch(`/v1/exercises/${id}/attempts`, { method:'POST' })
-  const exercise = window.DB.exercises[exerciseIndex];
-  const correct = exercise ? answer === exercise.answer : false;
-  return { code: 0, data: { correct } };
+// POST /api/article/{id}/exercises → 为这篇文章生成新的一套题（「再来一组」）
+async function startNewExerciseSet(articleId) {
+  return mustBackend(function () {
+    return post("/api/article/" + Number(articleId) + "/exercises").then(function (data) {
+      return { set_id: data.set_id, exercises: data.exercises || [], demo: false };
+    });
+  });
+}
+
+// 提交一次答题。ex 是 fetchExercises 返回的一道题，choice 是所选选项的下标，setId 是这套题的编号
+// → { correct, answer_index, explain, word?, word_id?, repeated? }
+async function submitAttempt(ex, choice, setId) {
+  if (ex.demo) {
+    await delay(500);
+    return { code: 0, data: { correct: choice === ex.answer, answer_index: ex.answer, explain: ex.explain } };
+  }
+  return mustBackend(() => post("/api/exercise/answer", { set_id: setId, eid: ex.eid, answer: choice }));
+}
+
+// POST /api/word/{word_id}/due-today → 把一个词放回今日队列
+async function requestDueToday(wordId) {
+  return mustBackend(() => post("/api/word/" + Number(wordId) + "/due-today"));
+}
+
+// GET /api/word/{form} → { found, head, phonetic, pos, meaning, examples[] }
+// 后端不可用或演示模式：一律显示「暂无释义」
+async function lookupWord(form) {
+  var none = { found: false, form: form };
+  return fromBackend("/api/word/" + encodeURIComponent(form), function (d) { return d; }, async function () { return none; });
+}
+
+// POST /api/article/{id}/favorite { favorite } → { ok }
+async function setArticleFavorite(articleId, favorite) {
+  return mustBackend(() => post("/api/article/" + Number(articleId) + "/favorite", { favorite: !!favorite }));
+}
+
+// POST /api/articles/skip → { ok, skipped }：清空推荐列表（只保留已收藏的）
+async function skipArticles() {
+  return mustBackend(() => post("/api/articles/skip"));
+}
+
+// POST /api/articles/restore → { ok }：再次推荐（取消全部略过并抓取新文章）
+async function restoreArticles() {
+  return mustBackend(() => post("/api/articles/restore"));
 }
 
 // GET /v1/stats/daily?from=&to= → 学习曲线与薄弱词
@@ -173,6 +243,7 @@ async function updateProfile(patch) {
   };
   if (DATA_SOURCE === "demo") {
     await delay(600);
+    if (patch.gen_ratio !== undefined) window.DB.user.genRatio = patch.gen_ratio;
     return save();
   }
   var payload = Object.assign({}, profile || {}, patch, {
@@ -184,9 +255,11 @@ async function updateProfile(patch) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    profile = { exam: payload.exam, industry: payload.industry, interests: payload.interests, daily_new: payload.daily_new };
+    profile = { exam: payload.exam, industry: payload.industry, interests: payload.interests, daily_new: payload.daily_new, gen_ratio: payload.gen_ratio };
+    if (patch.gen_ratio !== undefined) window.DB.user.genRatio = patch.gen_ratio;
   } catch (err) {
     console.warn("[api.js] 后端不可用，学习偏好只保存在本次浏览中：（" + (err.message || err) + "）");
+    if (patch.gen_ratio !== undefined) window.DB.user.genRatio = patch.gen_ratio;
   }
   return save();
 }
@@ -201,6 +274,12 @@ window.API = {
   fetchArticle,
   fetchExercises,
   submitAttempt,
+  startNewExerciseSet,
+  requestDueToday,
+  lookupWord,
+  setArticleFavorite,
+  skipArticles,
+  restoreArticles,
   fetchStats,
   updateProfile,
 };

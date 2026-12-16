@@ -7,9 +7,13 @@
 
 from datetime import date, datetime
 
-from sqlalchemy import and_, func, insert, or_, select
+import json
 
-from .models import Article, User, UserWord, Word, to_dict
+from sqlalchemy import and_, func, insert, or_, select, update
+
+from .models import (
+    AnswerLog, Article, ArticleStatus, SavedExerciseSet, User, UserSetting, UserWord, Word, to_dict,
+)
 from .session import Session
 
 
@@ -264,3 +268,149 @@ def seed_if_empty(seed_words, seed_articles) -> None:
                     wordcount=len(text.split()),
                     fetched_at=datetime.now().isoformat(timespec="seconds"),
                 ))
+
+
+# ---------- 保存的练习题 ----------
+def save_exercise_set(user_id, article_id, payload, now) -> int:
+    """保存一套练习题（payload 是字典，按 JSON 文本保存），返回这套题的编号。"""
+    text = json.dumps(payload, ensure_ascii=False)
+    with Session() as s, s.begin():
+        row = SavedExerciseSet(user_id=user_id, article_id=article_id, payload=text, created_at=now)
+        s.add(row)
+        s.flush()
+        return row.id
+
+
+def latest_exercise_set(user_id, article_id):
+    """用户在文章上保存的最后一套题；没有时返回 None。"""
+    stmt = (
+        select(SavedExerciseSet)
+        .where(SavedExerciseSet.user_id == user_id, SavedExerciseSet.article_id == article_id)
+        .order_by(SavedExerciseSet.id.desc())
+        .limit(1)
+    )
+    with Session() as s:
+        row = s.scalar(stmt)
+    if row is None:
+        return None
+    return {"id": row.id, "payload": json.loads(row.payload)}
+
+
+def exercise_set_by_id(set_id):
+    """按编号取一套题，附带它属于哪个用户；没有时返回 None。"""
+    with Session() as s:
+        row = s.get(SavedExerciseSet, set_id)
+    if row is None:
+        return None
+    return {"id": row.id, "user_id": row.user_id, "payload": json.loads(row.payload)}
+
+
+def word_by_id(word_id):
+    with Session() as s:
+        row = s.get(Word, word_id)
+        return to_dict(row) if row is not None else None
+
+
+def add_answer_log(user_id, kind, ref_id, correct, payload, created_at) -> None:
+    with Session() as s, s.begin():
+        s.add(AnswerLog(user_id=user_id, kind=kind, ref_id=ref_id, correct=correct,
+                        payload=json.dumps(payload, ensure_ascii=False), created_at=created_at))
+
+
+def answered_choices(user_id, set_id) -> dict:
+    """一套题里已经作答的题目，返回 {题目编号: 首次提交的选择}。"""
+    stmt = select(AnswerLog.payload).where(
+        AnswerLog.user_id == user_id, AnswerLog.kind == "exercise", AnswerLog.ref_id == set_id)
+    with Session() as s:
+        rows = list(s.scalars(stmt))
+    out = {}
+    for text in rows:
+        try:
+            p = json.loads(text)
+            out.setdefault(p["eid"], p.get("choice"))
+        except (ValueError, KeyError, TypeError):
+            continue
+    return out
+
+
+# ---------- 学习记录 ----------
+def set_due_today(user_id, word_id, today, now) -> None:
+    """只把到期时间改成今天；没有学习记录时先建一条。其余字段不动。"""
+    with Session() as s, s.begin():
+        uw = s.get(UserWord, (user_id, word_id))
+        if uw is None:
+            uw = UserWord(user_id=user_id, word_id=word_id, state="review", first_learned=now)
+            s.add(uw)
+        uw.due = today
+
+
+# ---------- 文章状态 ----------
+def article_statuses(user_id) -> list:
+    """用户的收藏和略过状态，返回字典列表。"""
+    with Session() as s:
+        rows = s.scalars(select(ArticleStatus).where(ArticleStatus.user_id == user_id))
+        return [to_dict(r) for r in rows]
+
+
+def set_article_favorite(user_id, article_id, favorite) -> None:
+    with Session() as s, s.begin():
+        row = s.get(ArticleStatus, (user_id, article_id))
+        if row is None:
+            row = ArticleStatus(user_id=user_id, article_id=article_id, skipped_at=None)
+            s.add(row)
+        row.favorite = 1 if favorite else 0
+
+
+def skip_articles(user_id, article_ids, now) -> int:
+    """把未收藏的文章标记为已略过，返回本次新标记的数量。"""
+    count = 0
+    with Session() as s, s.begin():
+        for article_id in article_ids:
+            row = s.get(ArticleStatus, (user_id, article_id))
+            if row is None:
+                row = ArticleStatus(user_id=user_id, article_id=article_id, favorite=0)
+                s.add(row)
+            if row.favorite:
+                continue
+            if row.skipped_at is None:
+                count += 1
+            row.skipped_at = now
+    return count
+
+
+def restore_articles(user_id) -> int:
+    """取消全部略过标记，返回被取消的数量。"""
+    stmt = update(ArticleStatus).where(
+        ArticleStatus.user_id == user_id, ArticleStatus.skipped_at.is_not(None)
+    ).values(skipped_at=None)
+    with Session() as s, s.begin():
+        return s.execute(stmt).rowcount
+
+
+# ---------- 查词例句 ----------
+def articles_with_text(text, limit=60) -> list:
+    """正文里包含指定文字的最近若干篇文章。"""
+    stmt = (
+        select(Article)
+        .where(Article.content.ilike("%" + text + "%"))
+        .order_by(Article.id.desc())
+        .limit(limit)
+    )
+    with Session() as s:
+        return list(s.scalars(stmt))
+
+
+# ---------- 用户附加设置 ----------
+def get_setting(user_id, name, default=None):
+    with Session() as s:
+        row = s.get(UserSetting, (user_id, name))
+        return row.value if row is not None else default
+
+
+def set_setting(user_id, name, value) -> None:
+    with Session() as s, s.begin():
+        row = s.get(UserSetting, (user_id, name))
+        if row is None:
+            s.add(UserSetting(user_id=user_id, name=name, value=str(value)))
+        else:
+            row.value = str(value)

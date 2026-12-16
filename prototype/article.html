@@ -5,6 +5,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>阅读 · English Guy</title>
 <link rel="stylesheet" href="styles.css">
+<style>
+  /* article.html 页面局部样式：可点击的单词、划词工具条、错词列表 */
+  span.w { cursor: pointer; border-bottom: 1px solid transparent; transition: border-color 160ms ease, background 160ms ease; }
+  span.w:hover { border-bottom-color: var(--accent); background: var(--hit); }
+  .sel-toolbar {
+    position: absolute; z-index: 60; display: flex; gap: 2px; padding: 4px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-lg); max-width: calc(100vw - 16px);
+  }
+  .sel-toolbar[hidden] { display: none; }
+  .sel-toolbar button {
+    border: none; background: transparent; color: var(--text); font-family: var(--font-body);
+    font-size: 12px; padding: 6px 9px; border-radius: var(--radius-sm); cursor: pointer; white-space: nowrap;
+  }
+  .sel-toolbar button:hover:not(:disabled) { background: var(--surface-2); }
+  .sel-toolbar button:disabled { color: var(--text-sub); opacity: .55; cursor: not-allowed; text-decoration: line-through; }
+  .wrong-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); text-align: left; }
+  .wrong-row:first-of-type { border-top: none; }
+  .wrong-word { font-family: var(--font-display); font-size: 18px; }
+  #fav-btn.is-on { color: var(--accent); border-color: var(--accent); }
+</style>
 </head>
 <body data-page="articles">
 <aside class="app-nav">
@@ -32,23 +53,23 @@
 
   var state = {
     article: null,
+    setId: null,      // 后端保存的这套题的编号（演示题时为 null）
+    demo: true,       // 练习题是否为演示数据
     exercises: [],
-    answered: {},   // 全局练习下标 -> { choice, correct }
+    answered: {},     // 题目编号 -> { choice, correct }
     finished: 0,
     correctCount: 0,
+    wrongWords: [],   // 答错的题对应的单词 [{ word, word_id }]
+    restored: {},     // 已放回今日队列的单词 id -> true
     playing: false,
   };
-
-  // 全局练习下标：submitAttempt(exerciseIndex) 用的是 DB.exercises 的下标
-  function globalIndexOf(ex) {
-    return window.DB.exercises.indexOf(ex);
-  }
 
   function icon(name) {
     var paths = {
       headphones: '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>',
       mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/>',
       arrowleft: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+      star: '<path d="M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1-5.4-2.9-5.4 2.9 1.1-6.1L3.2 9.4l6.1-.8z"/>',
       book: '<path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/>',
       check: '<path d="M20 6 9 17l-5-5"/>',
       x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
@@ -82,41 +103,75 @@
       "</div>";
   }
 
-  // ---------- 命中词高亮 ----------
-  function highlight(text, hits) {
-    var escaped = esc(text);
-    hits.forEach(function (word) {
-      var re = new RegExp("\\b(" + word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")s?\\b", "gi");
-      escaped = escaped.replace(re, '<mark class="hit-word" data-word="$1">$1</mark>');
+  // ---------- 正文渲染：每个单词都可点击，命中词保持高亮 ----------
+  var WORD_RE = /[A-Za-z][A-Za-z'\-]*/g;
+
+  // 把一个单词还原成原形的几种可能，用来判断它是不是命中词
+  function lemmaGuesses(tok) {
+    var out = [tok];
+    if (tok.length > 4 && /ies$/.test(tok)) out.push(tok.slice(0, -3) + "y");
+    ["es", "s", "ed", "ing", "ly", "er", "est"].forEach(function (suf) {
+      if (tok.length - suf.length >= 3 && tok.slice(-suf.length) === suf) {
+        out.push(tok.slice(0, -suf.length));
+        out.push(tok.slice(0, -suf.length) + "e");
+      }
     });
-    return escaped;
+    return out;
   }
 
-  // ---------- 命中词释义浮层 ----------
-  function lookupWord(word) {
-    var lower = word.toLowerCase();
-    var all = window.DB.deck.newWords.concat(window.DB.deck.reviewWords);
-    return all.find(function (w) { return w.head === lower; }) || null;
+  function highlight(text, hits) {
+    var hitSet = {};
+    (hits || []).forEach(function (h) { hitSet[String(h).toLowerCase()] = true; });
+    var isHit = function (tok) {
+      return lemmaGuesses(tok.toLowerCase()).some(function (g) { return hitSet[g]; });
+    };
+    var html = "", last = 0, m;
+    WORD_RE.lastIndex = 0;
+    while ((m = WORD_RE.exec(text))) {
+      html += esc(text.slice(last, m.index));
+      var tok = m[0];
+      var attrs = ' class="' + (isHit(tok) ? "hit-word" : "w") + '" data-word="' + esc(tok) + '"';
+      html += isHit(tok) ? "<mark" + attrs + ">" + esc(tok) + "</mark>" : "<span" + attrs + ">" + esc(tok) + "</span>";
+      last = m.index + tok.length;
+    }
+    return html + esc(text.slice(last));
   }
 
+  // ---------- 查词浮层（点击任意单词） ----------
   function closeWordModal() {
     var m = document.getElementById("word-modal");
     if (m) m.remove();
   }
 
+  function wordBody(data, word) {
+    if (!data || !data.found) {
+      return '<div style="font-family:var(--font-display);font-size:22px;font-weight:700;margin-bottom:6px">' + esc((data && data.form) || word) + "</div>" +
+        '<div style="color:var(--text-sub)">暂无释义</div>';
+    }
+    var html = '<div style="font-family:var(--font-display);font-size:22px;font-weight:700;margin-bottom:4px">' + esc(data.head) + "</div>";
+    html += '<div style="color:var(--text-sub);font-size:13px;margin-bottom:10px">' + esc(data.phonetic || "") + " · " + esc(data.pos || "") + "</div>";
+    html += '<div style="margin-bottom:12px">' + esc(data.meaning || "") + "</div>";
+    var examples = data.examples || [];
+    if (examples.length) {
+      html += '<div style="font-size:12px;color:var(--text-sub);margin-bottom:6px">文章中的例句</div>';
+      html += examples.map(function (s) {
+        return '<div style="background:var(--surface-2);padding:10px 12px;font-size:14px;color:var(--text-sub);margin-bottom:8px">' + esc(s) + "</div>";
+      }).join("");
+    }
+    return html;
+  }
+
   function openWordModal(word) {
+    // 拖动选中文字时松开鼠标也会触发 click，这时不打开浮层
+    if (String(window.getSelection()).trim()) return;
     closeWordModal();
-    var entry = lookupWord(word);
-    var body = entry
-      ? '<div style="font-family:var(--font-display);font-size:22px;font-weight:700;margin-bottom:4px">' + esc(entry.head) + "</div>" +
-        '<div style="color:var(--text-sub);font-size:13px;margin-bottom:10px">' + esc(entry.phonetic) + " · " + esc(entry.pos) + "</div>" +
-        '<div style="margin-bottom:12px">' + esc(entry.meaning) + "</div>" +
-        '<div style="background:var(--surface-2);padding:10px 12px;font-size:14px;color:var(--text-sub)">' + esc(entry.example) + "</div>" : '<div style="color:var(--text-sub)">演示词条未收录：' + esc(word) + "</div>";
     var modal = document.createElement("div");
     modal.id = "word-modal";
     modal.style.cssText = "position:fixed;inset:0;background:rgba(31,41,51,.35);display:flex;align-items:center;justify-content:center;z-index:50;padding:24px";
     modal.innerHTML =
-      '<div class="card reveal" style="max-width:420px;width:100%;box-shadow:var(--shadow-lg)">' + body +
+      '<div class="card reveal" style="max-width:420px;width:100%;box-shadow:var(--shadow-lg);max-height:80vh;overflow:auto">' +
+        '<div id="word-modal-body"><div style="font-family:var(--font-display);font-size:22px;font-weight:700;margin-bottom:6px">' + esc(word) + "</div>" +
+          '<div style="color:var(--text-sub)">查询中…</div></div>' +
         '<div style="margin-top:16px;text-align:right"><button class="btn btn-ghost" id="word-modal-close">关闭</button></div>' +
       "</div>";
     modal.addEventListener("click", function (e) {
@@ -124,6 +179,76 @@
     });
     document.body.appendChild(modal);
     document.getElementById("word-modal-close").addEventListener("click", closeWordModal);
+    document.addEventListener("keydown", closeWordModal, { once: true });
+    window.API.lookupWord(word).then(function (res) {
+      var body = document.getElementById("word-modal-body");
+      if (body) body.innerHTML = wordBody(res.data, word);
+    });
+  }
+
+  // ---------- 划词工具条 ----------
+  function copyText(text) {
+    var done = function (ok) { showToast(ok ? "已复制" : "复制失败，请手动复制"); };
+    var legacy = function () {
+      // 旧做法：临时放一个文本框，用浏览器的复制命令
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.cssText = "position:fixed;opacity:0";
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      ta.remove();
+      done(ok);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, legacy);
+    } else {
+      legacy();
+    }
+  }
+
+  function initSelectionToolbar() {
+    var bar = document.createElement("div");
+    bar.id = "sel-toolbar";
+    bar.className = "sel-toolbar";
+    bar.hidden = true;
+    bar.setAttribute("aria-label", "划词工具条");
+    bar.innerHTML =
+      '<button type="button" data-act="explain" disabled title="模型接入后可用">解释</button>' +
+      '<button type="button" data-act="translate" disabled title="模型接入后可用">翻译</button>' +
+      '<button type="button" data-act="summarize" disabled title="模型接入后可用">总结</button>' +
+      '<button type="button" data-act="copy">复制</button>';
+    document.body.appendChild(bar);
+    var selected = "";
+
+    function update() {
+      var body = document.getElementById("reader-body");
+      var sel = window.getSelection();
+      selected = sel ? String(sel).trim() : "";
+      if (!body || !selected || !sel.rangeCount) { bar.hidden = true; return; }
+      var range = sel.getRangeAt(0);
+      if (!body.contains(range.commonAncestorContainer)) { bar.hidden = true; return; }
+      var rect = range.getBoundingClientRect();
+      bar.hidden = false;
+      // 默认显示在选中内容的上方；上面放不下时改到下方
+      var top = rect.top + window.scrollY - bar.offsetHeight - 10;
+      if (top < window.scrollY + 4) top = rect.bottom + window.scrollY + 10;
+      var width = document.documentElement.clientWidth;
+      var left = rect.left + window.scrollX + rect.width / 2 - bar.offsetWidth / 2;
+      left = Math.max(window.scrollX + 8, Math.min(left, window.scrollX + width - bar.offsetWidth - 8));
+      bar.style.top = top + "px";
+      bar.style.left = left + "px";
+    }
+
+    // 按下工具条时不让浏览器取消选中
+    bar.addEventListener("mousedown", function (e) { e.preventDefault(); });
+    bar.addEventListener("click", function (e) {
+      var btn = e.target.closest("button");
+      if (btn && !btn.disabled && btn.dataset.act === "copy" && selected) copyText(selected);
+    });
+    document.addEventListener("selectionchange", update);
+    document.addEventListener("scroll", function () { if (!bar.hidden) update(); }, true);
   }
 
   // ---------- 听全文 ----------
@@ -158,16 +283,22 @@
     }
     var html = '<h3 class="panel-title">配套练习</h3>';
     list.forEach(function (ex, i) {
-      var g = globalIndexOf(ex);
       var no = (i + 1 < 10 ? "0" : "") + (i + 1);
       html += '<div class="card reveal" style="animation-delay:' + (i * 80 + 160) + 'ms" data-ex="' + i + '">';
       html += '<div class="ex-head"><span class="ex-no">' + no + '</span><span class="tag tag-primary">' + esc(ex.title) + "</span></div>";
-      html += '<div style="margin-bottom:14px">' + esc(ex.stem || ex.sentence) + "</div>";
       if (ex.type === "speaking") {
+        // 口语题：后端给的是三个提示问题；演示题给的是一句话和提示。录音和打分仍是演示功能
+        if (ex.sentence) html += '<div style="margin-bottom:14px">' + esc(ex.sentence) + "</div>";
+        if (ex.prompts) {
+          html += '<ol style="margin:0 0 14px 20px;padding:0">' +
+            ex.prompts.map(function (p) { return "<li style='margin-bottom:6px'>" + esc(p) + "</li>"; }).join("") + "</ol>";
+        }
+        if (ex.tips) html += '<div style="margin-bottom:14px;color:var(--text-sub);font-size:14px">' + esc(ex.tips) + "</div>";
         html +=
           '<div class="speak-result" style="display:none;margin-top:12px;font-size:14px;color:var(--text-sub)"></div>' +
           '<div style="margin-top:12px"><button class="btn btn-ghost speak-btn" data-ex="' + i + '">' + icon("mic") + '按住录音</button></div>';
       } else {
+        html += '<div style="margin-bottom:14px">' + esc(ex.stem || "") + "</div>";
         html += '<div class="opt-group" style="display:flex;flex-wrap:wrap;gap:8px">';
         (ex.options || []).forEach(function (opt, oi) {
           html += '<button class="btn opt-btn" data-ex="' + i + '" data-oi="' + oi + '">' + esc(opt) + "</button>";
@@ -188,9 +319,8 @@
         var i = Number(btn.dataset.ex);
         var oi = Number(btn.dataset.oi);
         var ex = state.exercises[i];
-        var g = globalIndexOf(ex);
-        if (state.answered[g] !== undefined || btn.disabled) return;
-        answerChoice(i, g, oi, btn);
+        if (state.answered[ex.eid] !== undefined || btn.disabled) return;
+        answerChoice(ex, oi, btn);
       });
     });
     container.querySelectorAll(".speak-btn").forEach(function (btn) {
@@ -209,7 +339,6 @@
         btn.innerHTML = icon("mic") + "评分中…";
         var i = Number(btn.dataset.ex);
         var ex = state.exercises[i];
-        var g = globalIndexOf(ex);
         setTimeout(function () {
           var box = btn.closest(".card").querySelector(".speak-result");
           box.style.display = "block";
@@ -217,14 +346,8 @@
             '<span class="tag tag-primary" style="margin-right:8px">准确度 86</span>' +
             '<span class="tag tag-primary" style="margin-right:8px">流利度 74</span>' +
             '<span class="tag tag-primary">完整度 90</span>' +
-            '<div style="margin-top:10px">' + esc(ex.tips || "") + "</div>";
+            '<div style="margin-top:10px">' + esc(ex.tips || "口语评分是演示功能，接入语音服务后才会真实评分") + "</div>";
           btn.innerHTML = icon("check") + "已完成";
-          if (state.answered[g] === undefined) {
-            state.answered[g] = { choice: -1, correct: true };
-            state.finished++;
-            state.correctCount++;
-            updateSummary();
-          }
         }, 1200);
       }
       btn.addEventListener("mousedown", start);
@@ -235,36 +358,49 @@
     });
   }
 
-  function answerChoice(i, g, oi, clickedBtn) {
-    var ex = state.exercises[i];
+  // 提交答案并由后端（或演示题）判分；口语题不经过这里
+  function answerChoice(ex, oi, clickedBtn) {
     var card = clickedBtn.closest(".card");
     card.querySelectorAll(".opt-btn").forEach(function (b) { b.disabled = true; });
     clickedBtn.innerHTML = esc(clickedBtn.textContent) + ' <span class="opt-spin">…</span>';
-    window.API.submitAttempt(g, oi).then(function (res) {
-      var correct = !!(res.data && res.data.correct);
-      state.answered[g] = { choice: oi, correct: correct };
+    window.API.submitAttempt(ex, oi, state.setId).then(function (res) {
+      var data = (res && res.data) || {};
+      if (!res || res.code !== 0) {
+        card.querySelectorAll(".opt-btn").forEach(function (b) { b.disabled = false; });
+        clickedBtn.innerHTML = esc(ex.options[oi]);
+        showToast((res && res.message) || "提交失败，请重试");
+        return;
+      }
+      var correct = !!data.correct;
+      var answerIndex = data.answer_index;
+      state.answered[ex.eid] = { choice: oi, correct: correct };
       state.finished++;
       if (correct) state.correctCount++;
+      // 同一个词可能在填空和词义题里各错一次，列表里只显示一行
+      if (!correct && data.word && !state.wrongWords.some(function (w) { return w.word_id === data.word_id; })) {
+        state.wrongWords.push({ word: data.word, word_id: data.word_id });
+      }
       card.querySelectorAll(".opt-btn").forEach(function (b) {
         var bOi = Number(b.dataset.oi);
-        if (bOi === ex.answer) {
+        var label = esc(ex.options[bOi]);
+        if (bOi === answerIndex) {
           b.style.background = "rgba(46,125,50,.12)";
           b.style.borderColor = "var(--success)";
           b.style.color = "var(--success)";
-          if (correct) b.innerHTML = esc(ex.options[bOi]) + " " + icon("check");
-          else b.innerHTML = esc(ex.options[bOi]) + " " + icon("check");
+          b.innerHTML = label + " " + icon("check");
         } else if (bOi === oi && !correct) {
           b.style.background = "rgba(198,40,40,.1)";
           b.style.borderColor = "var(--danger)";
           b.style.color = "var(--danger)";
-          b.innerHTML = esc(ex.options[bOi]) + " " + icon("x");
+          b.innerHTML = label + " " + icon("x");
         } else {
           b.style.opacity = ".55";
+          b.innerHTML = label;
         }
       });
       var explain = card.querySelector(".explain");
       explain.style.display = "block";
-      explain.innerHTML = (correct ? "回答正确。" : "回答错误。") + esc(ex.explain || "");
+      explain.innerHTML = (correct ? "回答正确。" : "回答错误。") + esc(data.explain || "");
       showToast(correct ? "回答正确" : "回答错误，看看解析");
       updateSummary();
     });
@@ -273,22 +409,82 @@
   function updateSummary() {
     var slot = document.getElementById("summary-slot");
     if (!slot) return;
-    var total = state.exercises.length;
+    // 口语题是演示功能，不计入完成数
+    var total = state.exercises.filter(function (ex) { return ex.type !== "speaking"; }).length;
     if (!total || state.finished < total) {
       slot.innerHTML = "";
       return;
     }
-    var answered = state.exercises.map(globalIndexOf).filter(function (g) { return state.answered[g] !== undefined; }).length;
-    slot.innerHTML =
+    var html =
       '<div class="card reveal" style="text-align:center;border-color:var(--hit-border)">' +
         '<div style="font-family:var(--font-display);font-size:22px;font-weight:700;margin-bottom:6px">练习完成</div>' +
-        '<div style="color:var(--text-sub);font-size:14px;margin-bottom:16px">完成 ' + state.finished + "/" + total + " · 正确 " + state.correctCount + "</div>" +
-        '<a class="btn btn-primary" href="stats.html">' + icon("check") + "查看学习复盘</a>" +
-      "</div>";
-    if (!slot.dataset.toasted) {
-      slot.dataset.toasted = "1";
+        '<div style="color:var(--text-sub);font-size:14px;margin-bottom:16px">完成 ' + state.finished + "/" + total + " · 正确 " + state.correctCount + "</div>";
+    if (state.wrongWords.length) {
+      html += '<div style="text-align:left;margin-bottom:16px"><div style="font-size:13px;color:var(--text-sub);margin-bottom:4px">答错的单词' +
+        (state.demo ? "" : "（可选择放回今日队列再复习一次）") + "</div>";
+      html += state.wrongWords.map(function (w) {
+        var restored = !!state.restored[w.word_id];
+        var btn = state.demo || !w.word_id ? "" :
+          '<button class="btn btn-ghost btn-restore" data-wid="' + w.word_id + '"' + (restored ? " disabled" : "") + ">" +
+          (restored ? "已放回" : "放回今日队列") + "</button>";
+        return '<div class="wrong-row"><span class="wrong-word">' + esc(w.word) + "</span>" + btn + "</div>";
+      }).join("");
+      html += "</div>";
+    } else {
+      html += '<div style="margin-bottom:16px;color:var(--success);font-weight:600">全部答对！</div>';
+    }
+    if (!state.demo) {
+      html += '<button class="btn btn-primary" id="new-set-btn" style="margin-right:12px">' + icon("arrowleft") + "再来一组</button>";
+    }
+    html += '<a class="btn btn-primary" href="stats.html">' + icon("check") + "查看学习复盘</a>";
+    html += "</div>";
+    slot.innerHTML = html;
+    var newBtn = document.getElementById("new-set-btn");
+    if (newBtn) newBtn.addEventListener("click", startNewSet);
+    slot.querySelectorAll(".btn-restore").forEach(function (btn) {
+      btn.addEventListener("click", function () { restoreWord(Number(btn.dataset.wid)); });
+    });
+    if (slot.dataset.toasted !== state.setId) {
+      slot.dataset.toasted = state.setId;
       showToast("全部练习已完成");
     }
+  }
+
+  function startNewSet() {
+    var panel = document.getElementById("exercise-panel");
+    panel.innerHTML = '<div class="card reveal empty-state">正在生成新的一组题…</div>';
+    window.API.startNewExerciseSet(state.article.id).then(function (res) {
+      if (!res || res.code !== 0) {
+        showToast((res && res.message) || "生成失败，请稍后重试");
+        renderExercises(panel);
+        return;
+      }
+      loadExerciseSet(res.data);
+    });
+  }
+
+  function restoreWord(wordId) {
+    window.API.requestDueToday(wordId).then(function (res) {
+      if (!res || res.code !== 0) {
+        showToast((res && res.message) || "放回失败，请稍后重试");
+        return;
+      }
+      state.restored[wordId] = true;
+      showToast("已放回今日队列");
+      updateSummary();
+    });
+  }
+
+  function loadExerciseSet(data) {
+    state.setId = data.set_id;
+    state.demo = !!data.demo;
+    state.exercises = data.exercises || [];
+    state.answered = {};
+    state.finished = 0;
+    state.correctCount = 0;
+    state.wrongWords = [];
+    state.restored = {};
+    renderExercises(document.getElementById("exercise-panel"));
   }
 
   // ---------- 主渲染 ----------
@@ -302,6 +498,7 @@
     var toolbar =
       '<div style="display:flex;align-items:center;gap:12px;margin-bottom:40px;flex-wrap:wrap">' +
         '<a class="btn btn-ghost" href="articles.html" style="padding:6px 14px">' + icon("arrowleft") + "返回列表</a>" +
+        '<button class="btn btn-ghost" id="fav-btn" style="padding:6px 14px">' + icon("star") + favLabel(article.favorite) + "</button>" +
         '<button class="btn btn-ghost" id="tts-btn" style="padding:6px 14px">' + icon("headphones") + "听全文</button>" +
         '<button class="btn btn-primary" id="discuss-btn" style="padding:6px 14px">' + icon("mic") + "与 AI 探讨本文</button>" +
         '<a class="btn btn-ghost" href="stats.html#weakness" style="padding:6px 14px">一键分析薄弱点</a>' +
@@ -326,9 +523,27 @@
         '<aside class="reveal" id="exercise-panel" style="animation-delay:120ms"></aside>' +
       "</div>";
 
-    // 命中词点击
-    root.querySelectorAll("mark.hit-word").forEach(function (m) {
-      m.addEventListener("click", function () { openWordModal(m.dataset.word); });
+    // 点击任意单词：打开查词浮层
+    document.getElementById("reader-body").addEventListener("click", function (e) {
+      var w = e.target.closest("[data-word]");
+      if (w) openWordModal(w.dataset.word);
+    });
+    initSelectionToolbar();
+
+    // 收藏 / 取消收藏
+    var favBtn = document.getElementById("fav-btn");
+    favBtn.classList.toggle("is-on", !!article.favorite);
+    favBtn.addEventListener("click", function () {
+      var next = favBtn.classList.contains("is-on") ? false : true;
+      window.API.setArticleFavorite(article.id, next).then(function (res) {
+        if (!res || res.code !== 0) {
+          showToast((res && res.message) || "操作失败，请稍后重试");
+          return;
+        }
+        favBtn.classList.toggle("is-on", next);
+        favBtn.innerHTML = icon("star") + favLabel(next);
+        showToast(next ? "已收藏" : "已取消收藏");
+      });
     });
 
     // 听全文
@@ -339,6 +554,8 @@
     // 与 AI 探讨本文
     document.getElementById("discuss-btn").addEventListener("click", window.__openDiscussion);
   }
+
+  function favLabel(on) { return on ? "已收藏" : "收藏文章"; }
 
   // ---------- 启动 ----------
   renderSkeleton();
@@ -353,8 +570,7 @@
     panel.innerHTML = '<div class="card reveal empty-state">练习加载中…</div>';
     window.API.fetchExercises(articleId).then(function (exRes) {
       if (!state.article) return;
-      state.exercises = exRes.data || [];
-      renderExercises(panel);
+      loadExerciseSet(exRes.data);
     });
   });
 

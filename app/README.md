@@ -28,7 +28,7 @@ python3 english_buddy.py                        # 启动 → http://127.0.0.1:87
 ```
 app/
 ├── english_buddy.py     # 应用：算法、推荐、出题、词库导入和命令行入口（不含 HTTP）
-├── api.py               # 接口层（FastAPI）：九个 /api/ 路由，同时提供 prototype/ 下的原型页面
+├── api.py               # 接口层（FastAPI）：`/api/` 路由，同时提供 prototype/ 下的原型页面
 ├── db/                  # 数据库层：表结构、连接配置、全部查询和写入
 │   ├── models.py        #   表结构定义
 │   ├── session.py       #   连接配置（换数据库只改这里）
@@ -90,6 +90,8 @@ score = 3.2 × 覆盖率 + 1.6 × 兴趣匹配 + 1.2 × 难度适配 + 0.6 × �
 
 > 细节判断题的当前短板：篡改靠词表，遇到长难句会改得生硬。这正是最该交给 LLM 的第一个环节。
 
+练习题在后端保存和判分：一套题整份存进 `saved_exercise_set`，发给浏览器的内容去掉答案、每道题带编号；判分时按编号从保存的题里取答案，每次作答写入 `answer_log`。口语题不在后端判分，也不写答题记录。收藏和略过存在 `article_status`，文章来源比例存在 `user_setting`。这三张表是后加的，服务启动时自动创建，已有的数据库文件不用处理。
+
 ---
 
 ## 4. 换真实词库（关键一步）
@@ -123,13 +125,20 @@ python3 english_buddy.py ingest /path/to/cet4.json cet4
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/api/state` | 画像 + 学习统计 + 各考试词库规模 |
-| POST | `/api/profile` | 更新考试/行业/兴趣/每日新词 |
+| GET | `/api/state` | 画像 + 学习统计 + 各考试词库规模 + 文章来源比例 `gen_ratio` |
+| POST | `/api/profile` | 更新考试/行业/兴趣/每日新词，可选 `gen_ratio`（0 到 100 的整数，超出范围按 50） |
 | GET | `/api/deck` | 今日队列（到期复习 + 新词） |
 | POST | `/api/review` | `{word_id, rating:1-4}` → 返回下次到期日 |
-| GET | `/api/articles` | 推荐文章（含 score / hits / reasons） |
-| GET | `/api/article/{id}` | 正文 + 命中词 |
-| GET | `/api/article/{id}/exercises` | 四类练习 |
+| GET | `/api/articles` | 推荐文章（含 score / hits / reasons / favorite）；不返回已略过的，已收藏的排最前 |
+| GET | `/api/article/{id}` | 正文 + 命中词 + favorite |
+| GET | `/api/article/{id}/exercises` | 已保存的一套题（`set_id` + `exercises`，不含答案）；没有时生成并保存 |
+| POST | `/api/article/{id}/exercises` | 生成并保存新的一套题（「再来一组」） |
+| POST | `/api/exercise/answer` | `{set_id, eid, answer}` → 判分结果，并写入答题记录；重复提交按第一次的选择返回 |
+| POST | `/api/word/{word_id}/due-today` | 把一个词放回今日队列（只改到期时间） |
+| GET | `/api/word/{form}` | 按原形查词：释义 + 最多三句例句（取自已保存的文章） |
+| POST | `/api/article/{id}/favorite` | `{favorite: true/false}` 收藏或取消收藏 |
+| POST | `/api/articles/skip` | 清空推荐：把当前推荐里未收藏的文章标记为略过 |
+| POST | `/api/articles/restore` | 再次推荐：取消全部略过，并抓取一次新文章 |
 | POST | `/api/fetch` | 后台抓 RSS（异步，不阻塞） |
 | GET | `/api/fetch/status` | 抓取进度 |
 

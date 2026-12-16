@@ -1,6 +1,6 @@
 """表结构定义。列的类型和默认值与现有 english_buddy.db 的表保持一致。"""
 
-from sqlalchemy import Column, Float, Integer, String
+from sqlalchemy import Column, Float, Integer, String, Text
 from sqlalchemy.orm import declarative_base
 
 Base = declarative_base()
@@ -79,6 +79,39 @@ class AnswerLog(Base):
     correct = Column(Integer)
     payload = Column(String)
     created_at = Column(String)
+
+
+class SavedExerciseSet(Base):
+    """某个用户在某篇文章上保存的一套练习题；题目内容（含答案）以 JSON 文本保存。"""
+
+    __tablename__ = "saved_exercise_set"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer)
+    article_id = Column(Integer)
+    payload = Column(Text)
+    created_at = Column(String)
+
+
+class ArticleStatus(Base):
+    """某个用户对某篇文章的收藏和略过状态。"""
+
+    __tablename__ = "article_status"
+
+    user_id = Column(Integer, primary_key=True)
+    article_id = Column(Integer, primary_key=True)
+    favorite = Column(Integer, server_default="0")
+    skipped_at = Column(String)
+
+
+class UserSetting(Base):
+    """用户的附加设置：一个设置名对应一行。"""
+
+    __tablename__ = "user_setting"
+
+    user_id = Column(Integer, primary_key=True)
+    name = Column(String, primary_key=True)
+    value = Column(String)
 
 
 def to_dict(obj):
