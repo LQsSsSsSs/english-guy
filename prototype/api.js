@@ -5,6 +5,7 @@
    已接后端的函数：fetchDeck、submitReview、loadProfile、updateProfile、fetchArticles、fetchArticle、
    fetchExercises、submitAttempt、startNewExerciseSet、requestDueToday、lookupWord、
    setArticleFavorite、skipArticles、restoreArticles、fetchBooks、fetchWords。
+   模型功能：explainWord、askModel（调用 DeepSeek；演示模式或后端不可用时返回失败，没有演示数据）。
    其余函数仍是演示数据或浏览器本地存储，等后端有了对应接口再接。 */
 
 var DATA_SOURCE = "auto";
@@ -38,16 +39,17 @@ function post(path, body) {
   });
 }
 
-var BACKEND_DOWN = "后端未启动，请稍后重试";
-
 // 只能由后端完成的操作（没有演示数据可以代替）：后端不可用时返回 code 不为 0，不改动任何数据
-async function mustBackend(run) {
+var BACKEND_DOWN = "后端未启动，请稍后重试";
+var MODEL_DOWN = "模型暂不可用，请稍后重试";
+
+async function mustBackend(run, message) {
   if (DATA_SOURCE === "demo") return { code: 1, message: "演示模式不支持这项操作" };
   try {
     return { code: 0, data: await run() };
   } catch (err) {
     console.warn("[api.js] 后端不可用，操作未生效：" + (err.message || err));
-    return { code: -1, message: BACKEND_DOWN };
+    return { code: -1, message: message || BACKEND_DOWN };
   }
 }
 
@@ -238,6 +240,19 @@ async function lookupWord(form) {
   return fromBackend("/api/word/" + encodeURIComponent(form), function (d) { return d; }, async function () { return none; });
 }
 
+// 模型功能没有演示数据：演示模式直接返回失败，后端或模型不可用时不改用演示数据
+// POST /api/ai/word { word } → { found, head, phonetic, pos, meaning, example, source: "model" } 或 { found: false, form }
+async function explainWord(word) {
+  return mustBackend(() => post("/api/ai/word", { word: word }), MODEL_DOWN);
+}
+
+// POST /api/ai/text { action, text } → { ok, action, text, result }
+async function askModel(action, text) {
+  return mustBackend(() => post("/api/ai/text", { action: action, text: text }), MODEL_DOWN);
+}
+
+var MODEL_MAX_TEXT = 2000;   // 选中文字超过这个长度时不请求模型
+
 // POST /api/article/{id}/favorite { favorite } → { ok }
 async function setArticleFavorite(articleId, favorite) {
   return mustBackend(() => post("/api/article/" + Number(articleId) + "/favorite", { favorite: !!favorite }));
@@ -304,6 +319,9 @@ window.API = {
   startNewExerciseSet,
   requestDueToday,
   lookupWord,
+  explainWord,
+  askModel,
+  MODEL_MAX_TEXT,
   setArticleFavorite,
   skipArticles,
   restoreArticles,

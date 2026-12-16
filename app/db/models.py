@@ -116,6 +116,19 @@ class UserSetting(Base):
     value = Column(String)
 
 
+class ModelAnswer(Base):
+    """模型的答案缓存：全局字典数据，按请求类型和输入内容的指纹各存一行。"""
+
+    __tablename__ = "model_answer"
+
+    kind = Column(String, primary_key=True)        # word、explain、translate、summarize
+    input_hash = Column(String, primary_key=True)  # 输入内容的 SHA-256 指纹，避免给长文本建索引
+    input_text = Column(Text)
+    model = Column(String)
+    result = Column(Text)                          # JSON
+    created_at = Column(String)                    # ISO 格式的时间
+
+
 def to_dict(obj):
     """把一行数据转换成普通字典，用于接口返回。"""
     return {c.name: getattr(obj, c.name) for c in obj.__table__.columns}

@@ -12,7 +12,7 @@ import json
 from sqlalchemy import and_, func, insert, or_, select, update
 
 from .models import (
-    AnswerLog, Article, ArticleStatus, SavedExerciseSet, User, UserSetting, UserWord, Word, to_dict,
+    AnswerLog, Article, ArticleStatus, ModelAnswer, SavedExerciseSet, User, UserSetting, UserWord, Word, to_dict,
 )
 from .session import Session
 
@@ -503,3 +503,23 @@ def set_setting(user_id, name, value) -> None:
             s.add(UserSetting(user_id=user_id, name=name, value=str(value)))
         else:
             row.value = str(value)
+
+
+# ---------- 模型答案缓存 ----------
+def get_model_answer(kind, input_hash):
+    """按请求类型和输入指纹查询已缓存的答案，没有时返回 None。"""
+    with Session() as s:
+        row = s.get(ModelAnswer, (kind, input_hash))
+        return to_dict(row) if row is not None else None
+
+
+def add_model_answer(kind, input_hash, input_text, model, result, created_at) -> dict:
+    """写入一条答案；同一个键已经有答案时直接返回已有的那条。"""
+    with Session() as s, s.begin():
+        row = s.get(ModelAnswer, (kind, input_hash))
+        if row is None:
+            row = ModelAnswer(kind=kind, input_hash=input_hash, input_text=input_text,
+                               model=model, result=result, created_at=created_at)
+            s.add(row)
+            s.flush()
+        return to_dict(row)

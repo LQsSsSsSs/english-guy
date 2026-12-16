@@ -148,12 +148,14 @@
       return '<div style="font-family:var(--font-display);font-size:22px;font-weight:700;margin-bottom:6px">' + esc((data && data.form) || word) + "</div>" +
         '<div style="color:var(--text-sub)">暂无释义</div>';
     }
-    var html = '<div style="font-family:var(--font-display);font-size:22px;font-weight:700;margin-bottom:4px">' + esc(data.head) + "</div>";
+    var byModel = data.source === "model";
+    var html = modalTitle(esc(data.head), byModel ? "AI 解释" : "");
     html += '<div style="color:var(--text-sub);font-size:13px;margin-bottom:10px">' + esc(data.phonetic || "") + " · " + esc(data.pos || "") + "</div>";
     html += '<div style="margin-bottom:12px">' + esc(data.meaning || "") + "</div>";
-    var examples = data.examples || [];
+    // 词库的例句来自已入库的文章；模型的例句只有一个，是模型自己写的
+    var examples = data.examples || (data.example ? [data.example] : []);
     if (examples.length) {
-      html += '<div style="font-size:12px;color:var(--text-sub);margin-bottom:6px">文章中的例句</div>';
+      html += '<div style="font-size:12px;color:var(--text-sub);margin-bottom:6px">' + (byModel ? "例句（AI）" : "文章中的例句") + "</div>";
       html += examples.map(function (s) {
         return '<div style="background:var(--surface-2);padding:10px 12px;font-size:14px;color:var(--text-sub);margin-bottom:8px">' + esc(s) + "</div>";
       }).join("");
@@ -161,17 +163,23 @@
     return html;
   }
 
-  function openWordModal(word) {
-    // 拖动选中文字时松开鼠标也会触发 click，这时不打开浮层
-    if (String(window.getSelection()).trim()) return;
+  // 浮层标题：左边是内容，右上角可以放一个标注
+  function modalTitle(text, badge) {
+    return '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px">' +
+      '<div style="font-family:var(--font-display);font-size:22px;font-weight:700;margin-bottom:6px">' + text + "</div>" +
+      (badge ? '<div style="font-size:12px;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:2px 8px;white-space:nowrap">' + badge + "</div>" : "") +
+      "</div>";
+  }
+
+  // 居中的浮层：查词和模型的结果共用同一种样式；返回内容区域的元素
+  function openModal(bodyHtml) {
     closeWordModal();
     var modal = document.createElement("div");
     modal.id = "word-modal";
     modal.style.cssText = "position:fixed;inset:0;background:rgba(31,41,51,.35);display:flex;align-items:center;justify-content:center;z-index:50;padding:24px";
     modal.innerHTML =
       '<div class="card reveal" style="max-width:420px;width:100%;box-shadow:var(--shadow-lg);max-height:80vh;overflow:auto">' +
-        '<div id="word-modal-body"><div style="font-family:var(--font-display);font-size:22px;font-weight:700;margin-bottom:6px">' + esc(word) + "</div>" +
-          '<div style="color:var(--text-sub)">查询中…</div></div>' +
+        '<div id="word-modal-body">' + bodyHtml + "</div>" +
         '<div style="margin-top:16px;text-align:right"><button class="btn btn-ghost" id="word-modal-close">关闭</button></div>' +
       "</div>";
     modal.addEventListener("click", function (e) {
@@ -180,9 +188,45 @@
     document.body.appendChild(modal);
     document.getElementById("word-modal-close").addEventListener("click", closeWordModal);
     document.addEventListener("keydown", closeWordModal, { once: true });
+    return document.getElementById("word-modal-body");
+  }
+
+  function openWordModal(word) {
+    // 拖动选中文字时松开鼠标也会触发 click，这时不打开浮层
+    if (String(window.getSelection()).trim()) return;
+    openModal(modalTitle(esc(word)) + '<div style="color:var(--text-sub)">查询中…</div>');
     window.API.lookupWord(word).then(function (res) {
+      var data = res.data;
       var body = document.getElementById("word-modal-body");
-      if (body) body.innerHTML = wordBody(res.data, word);
+      if (!body) return;
+      if (res.code === 0 && data && !data.found && window.API.DATA_SOURCE !== "demo") {
+        // 词库里没有这个词：请模型解释，失败时仍显示「暂无释义」
+        window.API.explainWord(word).then(function (ai) {
+          var target = document.getElementById("word-modal-body");
+          if (!target) return;
+          target.innerHTML = wordBody(ai.code === 0 && ai.data ? ai.data : data, word);
+        });
+        return;
+      }
+      body.innerHTML = wordBody(data, word);
+    });
+  }
+
+  // ---------- 划词后的模型功能：解释、翻译、总结 ----------
+  var MODEL_NAMES = { explain: "解释", translate: "翻译", summarize: "总结" };
+  var modelOff = window.API.DATA_SOURCE === "demo";   // 演示模式下模型不可用
+
+  function runModel(action, text) {
+    var title = modalTitle(MODEL_NAMES[action]);
+    openModal(title + '<div style="color:var(--text-sub)">生成中…</div>');
+    window.API.askModel(action, text).then(function (res) {
+      var body = document.getElementById("word-modal-body");
+      if (!body) return;
+      if (res.code === 0 && res.data && res.data.result) {
+        body.innerHTML = title + '<div style="line-height:1.7;white-space:pre-wrap">' + esc(res.data.result) + "</div>";
+      } else {
+        body.innerHTML = title + '<div style="color:var(--text-sub)">' + esc(res.message || "模型暂不可用，请稍后重试") + "</div>";
+      }
     });
   }
 
@@ -215,12 +259,13 @@
     bar.hidden = true;
     bar.setAttribute("aria-label", "划词工具条");
     bar.innerHTML =
-      '<button type="button" data-act="explain" disabled title="模型接入后可用">解释</button>' +
-      '<button type="button" data-act="translate" disabled title="模型接入后可用">翻译</button>' +
-      '<button type="button" data-act="summarize" disabled title="模型接入后可用">总结</button>' +
+      '<button type="button" data-act="explain" data-model="1">解释</button>' +
+      '<button type="button" data-act="translate" data-model="1">翻译</button>' +
+      '<button type="button" data-act="summarize" data-model="1">总结</button>' +
       '<button type="button" data-act="copy">复制</button>';
     document.body.appendChild(bar);
     var selected = "";
+    var modelTips = { explain: "用 AI 解释选中的英文", translate: "把选中的英文翻译成中文", summarize: "用 AI 总结选中的英文" };
 
     function update() {
       var body = document.getElementById("reader-body");
@@ -229,6 +274,12 @@
       if (!body || !selected || !sel.rangeCount) { bar.hidden = true; return; }
       var range = sel.getRangeAt(0);
       if (!body.contains(range.commonAncestorContainer)) { bar.hidden = true; return; }
+      // 三个模型按钮：演示模式不可用；选中的文字太长时不请求模型
+      var tooLong = selected.length > window.API.MODEL_MAX_TEXT;
+      bar.querySelectorAll("button[data-model]").forEach(function (b) {
+        b.disabled = modelOff || tooLong;
+        b.title = modelOff ? "演示模式下不可用" : (tooLong ? "选中的文字太长，请少选一些" : modelTips[b.dataset.act]);
+      });
       var rect = range.getBoundingClientRect();
       bar.hidden = false;
       // 默认显示在选中内容的上方；上面放不下时改到下方
@@ -246,6 +297,7 @@
     bar.addEventListener("click", function (e) {
       var btn = e.target.closest("button");
       if (btn && !btn.disabled && btn.dataset.act === "copy" && selected) copyText(selected);
+      else if (btn && !btn.disabled && btn.dataset.model && selected) runModel(btn.dataset.act, selected);
     });
     document.addEventListener("selectionchange", update);
     document.addEventListener("scroll", function () { if (!bar.hidden) update(); }, true);
