@@ -176,6 +176,9 @@ body {
   border-bottom: 1px solid var(--border);
 }
 
+.btn:disabled { opacity: .45; cursor: default; }
+.pager { display: flex; gap: 12px; align-items: center; margin-top: 18px; color: var(--text-sub); font-size: 13px; }
+
 .btn {
   display: inline-flex;
   align-items: center;

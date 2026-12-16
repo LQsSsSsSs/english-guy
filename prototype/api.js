@@ -2,10 +2,10 @@
    数据源开关决定数据从哪里来：
      "auto"（默认）先请求后端（/api/...），后端没启动或请求失败时改用演示数据；
      "demo" 完全不请求后端，只用 mock.js 里的演示数据。
-   已接后端的函数：fetchDeck、submitReview、updateProfile、loadProfile、fetchArticles、fetchArticle、
+   已接后端的函数：loadProfile、fetchDeck、submitReview、updateProfile、fetchArticles、fetchArticle、
    fetchExercises、submitAttempt、startNewExerciseSet、requestDueToday、lookupWord、
-   setArticleFavorite、skipArticles、restoreArticles。
-   其余函数仍是演示数据或浏览器本地存储，等后端有了对应接口再接。 */
+   setArticleFavorite、skipArticles、restoreArticles、fetchBooks、fetchWords。
+   词库归类仍在浏览器本地。其余函数仍是演示数据，等后端有了对应接口再接。 */
 
 var DATA_SOURCE = "auto";
 
@@ -290,6 +290,7 @@ window.API = {
 
 var LS = {
   wordStatus: "eg.wordStatus",
+  wordCache: "eg.wordCache",
   interestNotes: "eg.interestNotes",
   discussion: "eg.discussion.",   // 后面拼文章 id
 };
@@ -325,25 +326,95 @@ function decorate(word, map) {
   });
 }
 
-// GET /v1/books → 按考试分组，每本带 learned / total / progress
-async function fetchBooks() {
-  await delay(300);
+function demoBooks() {
   var exams = window.DB.exams.map(function (exam) {
     var books = window.DB.books.filter(function (b) { return b.exam === exam.id; }).map(function (b) {
       return Object.assign({}, b, { progress: Math.round(b.learned / b.total * 100) });
     });
     return { id: exam.id, name: exam.name, short: exam.short, books: books };
   });
-  return { code: 0, data: exams };
+  return exams;
 }
 
-// GET /v1/books/{id}/words → 该词书的单词列表，每词带 status
-async function fetchWords(bookId) {
-  await delay(350);
+function demoWordPage(bookId) {
   var map = statusMap();
   var list = window.DB.words.filter(function (w) { return w.books.indexOf(bookId) !== -1; })
     .map(function (w) { return decorate(w, map); });
-  return { code: 0, data: list };
+  return { total: list.length, offset: 0, limit: list.length || 40, words: list };
+}
+
+function liveStatus(wordId) {
+  var cache = readJSON(LS.wordCache, {});
+  var snap = cache[String(wordId)];
+  return snap && snap.status ? snap.status : "learning";
+}
+
+function rememberWord(word) {
+  var cache = readJSON(LS.wordCache, {});
+  cache[String(word.id)] = {
+    id: word.id,
+    head: word.head,
+    phonetic: word.phonetic || "",
+    pos: word.pos || "",
+    meaning: word.meaning || "",
+    example: word.example || "",
+    books: word.books || [],
+    reviews: word.reviews || [],
+    status: word.status || "learning",
+  };
+  writeJSON(LS.wordCache, cache);
+}
+
+function cachedCollectedWords() {
+  var cache = readJSON(LS.wordCache, {});
+  return Object.keys(cache).map(function (id) {
+    var word = cache[id];
+    if (!word || !word.status || word.status === "learning") return null;
+    return Object.assign({}, word, {
+      reviews: word.reviews || [],
+      statusLabel: window.DB.statusLabels[word.status],
+    });
+  }).filter(Boolean);
+}
+
+// GET /api/books → 按考试分组，每本带 learned / total / progress
+async function fetchBooks() {
+  if (DATA_SOURCE === "demo") {
+    await delay(300);
+    return { code: 0, data: demoBooks(), source: "demo" };
+  }
+  try {
+    return { code: 0, data: await request("/api/books"), source: "api" };
+  } catch (err) {
+    console.warn("[api.js] 后端不可用，以下改用演示数据：/api/books（" + (err.message || err) + "）");
+    return { code: 0, data: demoBooks(), source: "demo" };
+  }
+}
+
+// GET /api/books/{exam}/words → 分页单词。归类只认本机收藏过的词，不用演示初始值。
+async function fetchWords(bookId, offset, limit) {
+  offset = offset || 0;
+  limit = limit || 40;
+  if (DATA_SOURCE === "demo") {
+    await delay(350);
+    return { code: 0, data: demoWordPage(bookId), source: "demo" };
+  }
+  try {
+    var body = await request(
+      "/api/books/" + encodeURIComponent(bookId) + "/words?offset=" + offset + "&limit=" + limit
+    );
+    body.words = (body.words || []).map(function (word) {
+      var status = liveStatus(word.id);
+      return Object.assign({ example: "", reviews: [], books: [bookId] }, word, {
+        status: status,
+        statusLabel: window.DB.statusLabels[status],
+      });
+    });
+    return { code: 0, data: body, source: "api" };
+  } catch (err) {
+    console.warn("[api.js] 后端不可用，以下改用演示数据：/api/books/" + bookId + "/words（" + (err.message || err) + "）");
+    return { code: 0, data: demoWordPage(bookId), source: "demo" };
+  }
 }
 
 // GET /v1/words?status=wrong,fuzzy,speak,write,read → 按归类取词（statuses 为数组）
@@ -526,6 +597,8 @@ async function fetchWeaknessAnalysis() {
 Object.assign(window.API, {
   fetchBooks,
   fetchWords,
+  rememberWord,
+  cachedCollectedWords,
   fetchWordsByStatus,
   updateWordStatus,
   fetchGraph,
