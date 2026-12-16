@@ -4,6 +4,7 @@
 必须在导入 api 之前设置环境变量，所以这几行写在导入之前。
 """
 
+import csv
 import os
 import re
 import sys
@@ -272,3 +273,109 @@ def test_gen_ratio():
     # 不传时保持原值
     client.post("/api/profile", json={})
     assert client.get("/api/state").json()["gen_ratio"] == 100
+
+
+def _write_csv(name, rows):
+    path = os.path.join(TMP_DIR, name)
+    with open(path, "w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(
+            handle,
+            fieldnames=["word", "phonetic", "translation", "pos", "tag", "exchange", "frq", "collins", "oxford"],
+        )
+        writer.writeheader()
+        writer.writerows(rows)
+    return path
+
+
+def test_ingest_maps_tags_skips_the_rest_and_omits_frequency():
+    path = _write_csv("sample.csv", [
+        {"word": "zzlexalpha", "phonetic": "/æ/", "translation": "阿尔法", "pos": "n",
+         "tag": "cet4 ky", "exchange": "s:zzlexalphas", "frq": "12", "collins": "5", "oxford": "1"},
+        {"word": "greonly", "phonetic": "/g/", "translation": "只属于 GRE", "pos": "n",
+         "tag": "gre", "exchange": "", "frq": "1", "collins": "0", "oxford": "0"},
+        {"word": "9lives", "phonetic": "/n/", "translation": "不合法", "pos": "n",
+         "tag": "cet4", "exchange": "", "frq": "0", "collins": "0", "oxford": "0"},
+    ])
+    summary = english_buddy.ingest_file(path, "ecdict-1.0.28")
+    assert summary["inserted"] == 1
+    assert summary["skipped_no_exam"] == 1
+    assert summary["skipped_bad_head"] == 1
+    assert summary["raw_tags"]["ky"] == 1
+    assert summary["source_version"] == "ecdict-1.0.28"
+    from sqlalchemy import select
+    with db.Session() as session:
+        word = session.scalar(select(db.Word).where(db.Word.head == "zzlexalpha"))
+        assert word is not None
+        assert word.exams == "cet4 kaoyan"
+        assert word.frq is None
+        assert word.source == "ECDICT"
+        assert word.source_version == "ecdict-1.0.28"
+        assert session.scalar(select(db.Word).where(db.Word.head == "greonly")) is None
+
+
+def test_ingest_merges_existing_head_and_keeps_review():
+    first = _write_csv("merge-1.csv", [
+        {"word": "zzmerge", "phonetic": "/m/", "translation": "第一义", "pos": "n",
+         "tag": "cet4", "exchange": "", "frq": "3", "collins": "1", "oxford": "0"},
+    ])
+    english_buddy.ingest_file(first, "v1")
+    from sqlalchemy import select
+    with db.Session() as session:
+        word_id = session.scalar(select(db.Word.id).where(db.Word.head == "zzmerge"))
+    db.save_review(1, word_id, {"state": "review", "stability": 2, "difficulty": 3, "reps": 1, "lapses": 0},
+                   "2026-12-20", "2026-12-16T00:00:00")
+    second = _write_csv("merge-2.csv", [
+        {"word": "zzmerge", "phonetic": "/m2/", "translation": "第二义", "pos": "n",
+         "tag": "cet6", "exchange": "s:zzmerges", "frq": "9", "collins": "2", "oxford": "1"},
+    ])
+    summary = english_buddy.ingest_file(second, "v2")
+    assert summary["updated"] == 1
+    saved = db.user_word(1, word_id)
+    assert saved["reps"] == 1 and saved["state"] == "review"
+    with db.Session() as session:
+        word = session.scalar(select(db.Word).where(db.Word.id == word_id))
+        assert word.meaning == "第二义"
+        assert word.phonetic == "/m2/"
+        assert word.exams == "cet4 cet6"
+        assert word.frq is None
+        assert word.source_version == "v2"
+
+
+def test_ingest_rejects_non_csv_and_exam_argument(capsys):
+    assert english_buddy.ingest_file(os.path.join(TMP_DIR, "words.json")) is None
+    old = sys.argv
+    sys.argv = ["english_buddy.py", "ingest", "ecdict.csv", "cet4"]
+    try:
+        english_buddy.main()
+    finally:
+        sys.argv = old
+    assert "不是考试标签" in capsys.readouterr().out
+
+
+def test_books_list_pagination_and_unknown_exam():
+    res = client.get("/api/books")
+    assert res.status_code == 200
+    exams = {item["id"]: item for item in res.json()}
+    assert set(exams) == {"cet4", "cet6", "kaoyan", "ielts", "toefl"}
+    cet4 = exams["cet4"]["books"][0]
+    assert cet4["id"] == "cet4" and cet4["title"] == "四级"
+    assert cet4["total"] >= 1 and cet4["learned"] >= 1
+
+    first = client.get("/api/books/cet4/words?limit=1&offset=0")
+    second = client.get("/api/books/cet4/words?limit=1&offset=1")
+    assert first.status_code == 200 and second.status_code == 200
+    assert first.json()["total"] > 1
+    assert first.json()["words"][0]["head"] != second.json()["words"][0]["head"]
+    assert first.json()["words"][0]["example"] == ""
+    assert client.get("/api/books/gre/words").status_code == 404
+
+
+def test_new_words_follow_head_order():
+    path = _write_csv("order.csv", [
+        {"word": "aaalex", "phonetic": "", "translation": "测试词", "pos": "n",
+         "tag": "cet4", "exchange": "", "frq": "1", "collins": "0", "oxford": "0"},
+    ])
+    english_buddy.ingest_file(path, "order")
+    heads = [word["head"] for word in db.new_words(1, "cet4", 5)]
+    assert heads[0] == "aaalex"
+    assert heads == sorted(heads)
