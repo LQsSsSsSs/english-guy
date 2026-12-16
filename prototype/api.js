@@ -56,6 +56,7 @@ var profile = null;
 
 // GET /api/state → 取出学习偏好，写回 DB.user 供页面回填表单
 async function loadProfile() {
+  var fromBackend = false;
   if (DATA_SOURCE !== "demo") {
     try {
       var res = await request("/api/state");
@@ -65,11 +66,34 @@ async function loadProfile() {
       window.DB.user.dailyNew = u.daily_new;
       window.DB.user.interests = String(u.interests || "").split(",").filter(Boolean);
       window.DB.user.genRatio = res.gen_ratio;
+      fromBackend = true;
     } catch (err) {
       console.warn("[api.js] 后端不可用，学习偏好使用演示数据：（" + (err.message || err) + "）");
     }
   }
+  if (!fromBackend) {
+    try {
+      var saved = JSON.parse(localStorage.getItem("eg.profileLocal") || "null");
+      if (saved && saved.exam) {
+        window.DB.user.exam = saved.exam;
+        window.DB.user.dailyNew = saved.dailyNew;
+      }
+    } catch (e) {}
+  }
+  rememberProfile(window.DB.user);
   return window.DB.user;
+}
+
+function rememberProfile(user) {
+  if (!user) return;
+  var daily = parseInt(user.dailyNew != null ? user.dailyNew : user.daily_new, 10);
+  if (!(daily >= 7)) daily = 7;
+  var exam = user.exam || "cet6";
+  user.exam = exam;
+  user.dailyNew = daily;
+  try {
+    localStorage.setItem("eg.profileLocal", JSON.stringify({ exam: exam, dailyNew: daily }));
+  } catch (e) {}
 }
 
 function localDate() {
@@ -239,6 +263,8 @@ async function fetchStats() {
 async function updateProfile(patch) {
   var save = async function () {
     Object.assign(window.DB.user, patch);
+    if (patch.daily_new != null) window.DB.user.dailyNew = patch.daily_new;
+    rememberProfile(window.DB.user);
     return { code: 0, data: window.DB.user };
   };
   if (DATA_SOURCE === "demo") {

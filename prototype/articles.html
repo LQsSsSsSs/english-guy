@@ -21,9 +21,10 @@
 
     <span class="eyebrow reveal">Today's Picks</span>
     <h1 class="page-title reveal" style="animation-delay:0ms">推荐阅读</h1>
-    <p class="page-sub reveal" style="animation-delay:60ms">按你最近背的词和兴趣挑选，点击文章即可阅读并做配套的读听说练习。</p>
+    <p class="page-sub reveal" style="animation-delay:60ms" id="lead">按你最近背的词和兴趣推荐文章；也可以用今天记错或模糊的词，配上写好的播客段落。点进去做题。</p>
+    <div class="choice-bar" id="weakWords"></div>
 
-    <div class="reveal" style="animation-delay:80ms;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:4px">
+    <div class="reveal" id="actions" style="animation-delay:80ms;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:4px">
       <span id="list-count" style="font-size:13px;color:var(--text-sub)"></span>
       <span style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn btn-ghost" id="restore-btn" title="恢复之前清空的文章，并抓取新文章">再次推荐</button>
@@ -35,14 +36,16 @@
 
     <div class="empty-state card" id="emptyState" hidden>
       <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>
-      <h3 style="color:var(--text)">今天没有新的推荐</h3>
-      <p>先去把今日卡片过完，推荐会随着你背的词和答题情况实时更新。</p>
+      <h3 style="color:var(--text)">还没有可阅读的词</h3>
+      <p id="emptyCopy">先把今天的复习和新词做完。记过的词如果出现在演示段落里，会列在这里。</p>
+      <a class="btn btn-primary" href="index.html">回到今日学习</a>
     </div>
 
   </div>
 </main>
 <script src="mock.js"></script>
 <script src="api.js"></script>
+<script src="study.js"></script>
 <script src="nav-active.js"></script>
 <script>
 (function () {
@@ -128,16 +131,67 @@
     });
   }
 
+  function highlight(text, heads) {
+    var safe = esc(text);
+    heads.forEach(function (head) {
+      var pattern = new RegExp("(" + head.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig");
+      safe = safe.replace(pattern, "<mark>$1</mark>");
+    });
+    return safe;
+  }
+
+  // 从今日学习带 ?exam= 进来时，用 Study 的学习链演示「记错或模糊的词配播客段落」
+  function renderPassages() {
+    var params = new URLSearchParams(location.search);
+    var exam = params.get("exam") || Study.goalExam();
+    var plan = Study.chain(exam);
+    var words = plan.readingWords;
+    $("weakWords").innerHTML = words.map(function (word) {
+      return '<span class="tag">' + esc(word.head) + "</span>";
+    }).join("");
+    if (!words.length) {
+      $("articleList").innerHTML = "";
+      $("list-count").textContent = "";
+      $("emptyState").hidden = false;
+      return 0;
+    }
+    var hits = plan.passages;
+    if (!hits.length) {
+      $("articleList").innerHTML = "";
+      $("list-count").textContent = "";
+      $("emptyCopy").textContent = "这几个词还没有配到段落。";
+      $("emptyState").hidden = false;
+      return 0;
+    }
+    $("articleList").innerHTML = hits.map(function (passage, index) {
+      var no = (index + 1 < 10 ? "0" : "") + (index + 1);
+      return '<a class="entry" href="passage.html?exam=' + encodeURIComponent(exam) + "&i=" + passage.index + '">' +
+        '<div class="entry-no">' + no + "</div>" +
+        "<div>" +
+          '<h3 class="entry-title">' + esc(passage.title) + "</h3>" +
+          '<div class="entry-meta"><span>' + esc(passage.show) + '</span><span class="tag">点进去做题</span></div>' +
+          '<p class="passage">' + highlight(passage.text, passage.matched) + "</p>" +
+        "</div></a>";
+    }).join("");
+    return hits.length;
+  }
+
   function load() {
+    var params = new URLSearchParams(location.search);
+    if (params.get("exam")) {
+      $("actions").hidden = true;
+      return Promise.resolve(renderPassages());
+    }
     return API.fetchArticles().then(function (res) {
       if (res.code === 0 && res.data && res.data.length) {
         $("emptyState").hidden = true;
         renderArticles(res.data);
-      } else {
-        $("articleList").innerHTML = "";
-        $("list-count").textContent = "";
-        $("emptyState").hidden = false;
+        return res.data.length;
       }
+      $("articleList").innerHTML = "";
+      $("list-count").textContent = "";
+      $("emptyState").hidden = false;
+      return 0;
     });
   }
 
@@ -160,10 +214,11 @@
     showToast("已恢复之前清空的文章，正在后台抓取新文章");
   });
 
-  renderSkeleton();
+  var params = new URLSearchParams(location.search);
+  if (!params.get("exam")) renderSkeleton();
 
-  load().then(function () {
-    showToast("为你准备了 " + $("articleList").querySelectorAll("article").length + " 篇文章");
+  load().then(function (count) {
+    if (count) showToast("为你准备了 " + count + " 篇文章");
   });
 })();
 </script>

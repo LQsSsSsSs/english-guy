@@ -177,13 +177,54 @@ body {
 }
 
 .btn:disabled { opacity: .45; cursor: default; }
+.group-track { margin: 14px 0 20px; }
+.group-caption { margin: 0 0 10px; font-size: 13px; color: var(--text-sub); }
+.group-slots { display: flex; gap: 8px; }
+.group-slot { display: flex; flex-direction: column-reverse; gap: 3px; width: 22px; padding-bottom: 6px; border-bottom: 1px solid transparent; }
+.group-slot i { display: block; height: 3px; background: var(--border); }
+.group-slot i.is-on { background: var(--text); }
+.group-slot.is-now { border-bottom-color: var(--text); }
+.spell-line { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 10px 8px; margin: 28px 0 8px; }
+.spell-slot {
+  width: 1.15em; min-width: 22px; height: 52px;
+  border-bottom: 1px solid var(--text);
+  text-align: center; font-family: var(--font-display); font-size: 36px; line-height: 1.2;
+}
+.spell-slot.is-next { border-bottom-width: 2px; }
+.spell-slot.is-ok { color: #1d7a46; border-bottom-color: #1d7a46; }
+.spell-slot.is-bad { color: var(--danger); border-bottom-color: var(--danger); }
+.spell-mark { width: auto; min-width: 0; border: none; color: var(--text-sub); font-size: 28px; }
+.spell-catch { position: fixed; left: -40px; top: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; }
+.entry.is-static { cursor: default; }
+.entry.is-static:hover .entry-no { color: #c9bfae; }
+.entry.is-static:hover .entry-title { color: var(--text); }
 .pager { display: flex; gap: 12px; align-items: center; margin-top: 18px; color: var(--text-sub); font-size: 13px; }
+.chain { list-style: none; margin: 0 0 16px; padding: 0; }
+.chain li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+.chain li:first-child { border-top: 0; }
+.chain .is-done { color: var(--text-sub); }
+a.entry { text-decoration: none; color: inherit; cursor: pointer; }
+.switch-book summary {
+  cursor: pointer;
+  font-size: 14px;
+  letter-spacing: .08em;
+  padding: 8px 0;
+}
+.switch-book summary:hover { color: var(--accent); }
+.switch-book .grid { margin-top: 8px; }
+.choice-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.choice-bar .btn.on { background: var(--text); color: var(--bg); }
+.passage { line-height: 1.85; font-size: 16px; }
+.passage mark { background: #f3e4d3; color: inherit; padding: 0 2px; }
 
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
+  appearance: none;
+  background: transparent;
+  color: var(--text);
   border: 1px solid transparent;
   border-radius: var(--radius-md);
   padding: 10px 22px;
@@ -417,6 +458,21 @@ mark.hit-word {
 .ex-no { font-family: var(--font-display); font-size: 22px; color: #c9bfae; }
 .opt-btn { background: var(--surface); color: var(--text); border-color: var(--border); }
 .opt-btn:hover:not(:disabled) { border-color: var(--text); }
+.opt-btn.is-picked { border-color: var(--text); background: var(--surface-2); }
+.opt-btn.is-right { background: rgba(61, 107, 72, .12); border-color: var(--success); color: var(--success); }
+.opt-btn.is-wrong { background: rgba(168, 50, 42, .1); border-color: var(--danger); color: var(--danger); }
+.opt-group { display: flex; flex-wrap: wrap; gap: 8px; }
+.opt-stack { flex-direction: column; align-items: stretch; gap: 10px; }
+.opt-stack .opt-btn {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 14px 18px;
+  font-size: 16px;
+  letter-spacing: 0;
+  line-height: 1.5;
+  white-space: normal;
+}
 
 /* ===== 标签栏（词库页、学习复盘页、个性页共用）===== */
 .tab-bar {

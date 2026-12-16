@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>段落 · English Guy</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-page="articles">
+<aside class="app-nav">
+  <div class="brand"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>English Guy</div>
+  <a class="nav-item" data-nav="deck" href="index.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>今日学习</a>
+  <a class="nav-item" data-nav="vocab" href="vocab.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg>词库</a>
+  <a class="nav-item" data-nav="articles" href="articles.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>推荐阅读</a>
+  <a class="nav-item" data-nav="stats" href="stats.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg>学习复盘</a>
+  <a class="nav-item" data-nav="settings" href="settings.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>个性</a>
+  <div class="nav-foot">原型 · 数据为演示用</div>
+</aside>
+<main class="app-content">
+  <div class="page-inner">
+    <a class="btn btn-ghost" id="back" href="articles.html">返回推荐阅读</a>
+    <div id="root"></div>
+  </div>
+</main>
+<script src="mock.js"></script>
+<script src="study.js"></script>
+<script src="nav-active.js"></script>
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  var exam = params.get("exam") || Study.goalExam();
+  var index = Number(params.get("i") || 0);
+  var passage = (DB.passages || [])[index];
+  var root = document.getElementById("root");
+  document.getElementById("back").href = "articles.html?exam=" + encodeURIComponent(exam);
+
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+  }
+  if (!passage) {
+    root.innerHTML = '<div class="card"><h2>这段找不到了</h2></div>';
+    return;
+  }
+  var words = Study.pool(exam).filter(function (word) {
+    return passage.words.indexOf(word.head) !== -1;
+  });
+  var safe = esc(passage.text);
+  passage.words.forEach(function (head) {
+    var pattern = new RegExp("(" + head.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig");
+    safe = safe.replace(pattern, "<mark>$1</mark>");
+  });
+  if (!words.length) {
+    root.innerHTML = '<span class="eyebrow" style="display:block;margin-top:18px">' + esc(passage.show) + '</span>' +
+      '<h1 class="page-title">' + esc(passage.title) + '</h1>' +
+      '<p class="passage">' + safe + '</p>' +
+      '<p class="page-sub">这段里的词不在当前词库的学习链里。</p>';
+    return;
+  }
+  var questions = words.map(function (word) {
+    var options = Study.choicesFor(word, exam).map(function (meaning) {
+      return '<button type="button" class="btn opt-btn" data-word="' + word.id + '" data-meaning="' + esc(meaning) + '">' + esc(meaning) + "</button>";
+    }).join("");
+    return '<section class="card" data-ask="' + word.id + '" style="margin-top:16px"><h2>' + esc(word.head) + ' 在这里是什么意思？</h2><div class="opt-group opt-stack">' + options + "</div></section>";
+  }).join("");
+  root.innerHTML = '<span class="eyebrow" style="display:block;margin-top:18px">' + esc(passage.show) + '</span>' +
+    '<h1 class="page-title">' + esc(passage.title) + '</h1>' +
+    '<p class="passage">' + safe + '</p>' + questions +
+    '<div class="choice-bar"><button class="btn btn-primary" id="grade" type="button">提交</button></div>' +
+    '<p class="page-sub" id="result"></p>';
+
+  var picked = {};
+  root.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-meaning]");
+    if (!button || root.dataset.locked) return;
+    picked[button.dataset.word] = button.dataset.meaning;
+    root.querySelectorAll('[data-word="' + button.dataset.word + '"]').forEach(function (item) {
+      item.classList.toggle("is-picked", item === button);
+    });
+  });
+  document.getElementById("grade").addEventListener("click", function () {
+    if (root.dataset.locked) return;
+    if (words.some(function (word) { return !picked[word.id]; })) {
+      document.getElementById("result").textContent = "每道题都要选一个答案。";
+      return;
+    }
+    root.dataset.locked = "1";
+    var notes = [];
+    words.forEach(function (word) {
+      var ok = picked[word.id] === word.meaning;
+      var updated = Study.recordReading(exam, word, ok);
+      root.querySelectorAll('[data-word="' + word.id + '"]').forEach(function (item) {
+        item.classList.remove("is-picked");
+        item.classList.toggle("is-right", item.dataset.meaning === word.meaning);
+        item.classList.toggle("is-wrong", item.dataset.meaning === picked[word.id] && !ok);
+      });
+      if (!ok) {
+        Study.fileMiss(word, updated && updated.lastResult === "wrong" ? "wrong" : "fuzzy");
+        notes.push(word.head + (updated && updated.status === "today" && updated.day < Study.today() ? " 回到了复习" : " 明天会排在前面"));
+      }
+    });
+    document.getElementById("result").textContent = notes.length
+      ? notes.join("。") + "。"
+      : "这几题都对了，今天的阅读记下来了。";
+    document.getElementById("grade").hidden = true;
+  });
+})();
+</script>
+</body>
+</html>

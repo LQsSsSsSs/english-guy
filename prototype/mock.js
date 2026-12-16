@@ -75,6 +75,40 @@ var DB = {
     102: "write", 106: "write",
     103: "read", 212: "read",
   },
+  /* 原型用手写同义组演示。ECDICT 没有同义词字段，正式开发前要另定数据源。 */
+  synonymSets: [
+    ["incentive", "stimulus"],
+    ["momentum", "impetus"],
+    ["vague", "ambiguous"],
+    ["revenue", "income"],
+  ],
+  /* 推荐阅读原型：写死的播客段落，不是检索结果。 */
+  passages: [
+    {
+      show: "BBC 6 Minute English",
+      title: "Cities that last",
+      words: ["sustainable", "emission"],
+      text: "A sustainable city does not only plant more trees. It also cuts the emission from buses and heating, so the air stays breathable on a winter morning.",
+    },
+    {
+      show: "NPR Short Wave",
+      title: "Why reefs bounce back",
+      words: ["resilient", "fragile"],
+      text: "Scientists call a reef resilient when it can recover after a hot summer. A fragile reef, by contrast, loses its color and does not return the next year.",
+    },
+    {
+      show: "英语口语每日播客",
+      title: "What pushes a team",
+      words: ["incentive", "momentum", "stimulus"],
+      text: "The bonus was a clear incentive, but the real stimulus was a small early win. That win gave the project momentum, and people stopped waiting for permission.",
+    },
+    {
+      show: "All Ears English",
+      title: "When a sentence is unclear",
+      words: ["ambiguous", "vague"],
+      text: "If a manager's instruction is ambiguous, the team guesses. A vague promise is even harder: nobody can tell what 'soon' is supposed to mean.",
+    },
+  ],
   statusLabels: {
     learning: "学习中", wrong: "错题本", fuzzy: "半熟词本",
     speak: "口语库", write: "写作库", read: "阅读库",

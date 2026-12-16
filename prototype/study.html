@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>背词 · English Guy</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-page="deck">
+<aside class="app-nav">
+  <div class="brand"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>English Guy</div>
+  <a class="nav-item" data-nav="deck" href="index.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>今日学习</a>
+  <a class="nav-item" data-nav="vocab" href="vocab.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg>词库</a>
+  <a class="nav-item" data-nav="articles" href="articles.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>推荐阅读</a>
+  <a class="nav-item" data-nav="stats" href="stats.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg>学习复盘</a>
+  <a class="nav-item" data-nav="settings" href="settings.html"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>个性</a>
+  <div class="nav-foot">原型 · 数据为演示用</div>
+</aside>
+<main class="app-content">
+  <div class="page-inner">
+    <a class="btn btn-ghost" href="index.html">返回今日学习</a>
+    <p class="page-sub">中途离开会从这一题继续。</p>
+    <span class="eyebrow" id="phase" style="display:block;margin-top:18px">背词</span>
+    <h1 class="page-title" id="title">正在准备</h1>
+    <div class="deck-strip">
+      <span id="progressText">0 / 0</span>
+      <span class="strip-rule"><i class="strip-fill" id="progressFill" style="width:0%"></i></span>
+    </div>
+    <div class="group-track" id="groupPips"></div>
+    <section class="card" id="card"></section>
+  </div>
+</main>
+<script src="mock.js"></script>
+<script src="study.js"></script>
+<script src="nav-active.js"></script>
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  var exam = params.get("exam") || "cet6";
+  var mode = params.get("mode") === "review" ? "review" : "new";
+  var names = { cet4: "四级", cet6: "六级", kaoyan: "考研", ielts: "雅思", toefl: "托福" };
+  var run = Study.loadRun(exam, mode);
+  var card = document.getElementById("card");
+
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+  }
+  function paintProgress() {
+    var done = run.introduced.filter(function (id) { return (run.reps[id] || 0) >= 3; }).length;
+    var total = run.target || run.introduced.length || 0;
+    var pct = total ? Math.round(done / total * 100) : 0;
+    document.getElementById("progressText").textContent = (mode === "review" ? "复习完成 " : "当天已记忆 ") + done + " / " + total;
+    document.getElementById("progressFill").style.width = pct + "%";
+    document.getElementById("title").textContent = (names[exam] || exam) + (mode === "review" ? " · 复习" : " · 新词");
+    var taskNow = Study.currentTask(run);
+    var place = 0;
+    (run.active || []).forEach(function (id, index) {
+      if (taskNow && Number(id) === Number(taskNow.id)) place = index;
+    });
+    var repsNow = taskNow ? (run.reps[taskNow.id] || 0) : 0;
+    var slots = (run.active || []).map(function (id, index) {
+      var reps = run.reps[id] || 0;
+      var now = index === place && taskNow;
+      var marks = [0, 1, 2].map(function (n) {
+        return "<i" + (n < reps ? ' class="is-on"' : "") + "></i>";
+      }).join("");
+      return '<span class="group-slot' + (now ? " is-now" : "") + '" aria-label="第 ' + (index + 1) + " 个，已通过 " + reps + ' 次">' + marks + "</span>";
+    }).join("");
+    document.getElementById("groupPips").innerHTML = run.active && run.active.length
+      ? '<p class="group-caption">本组 ' + run.active.length + " 个 · 第 " + (place + 1) + " 个 · 已通过 " + repsNow + " 次</p><div class=\"group-slots\">" + slots + "</div>"
+      : "";
+  }
+  function showDone() {
+    if (document._spellKey) {
+      document.removeEventListener("keydown", document._spellKey);
+      document._spellKey = null;
+    }
+    var plan = Study.chain(exam);
+    var next = plan.next === "new"
+      ? '<a class="btn btn-primary" href="study.html?exam=' + exam + '&mode=new">继续学新词</a>'
+      : plan.next === "review"
+        ? '<a class="btn btn-primary" href="study.html?exam=' + exam + '&mode=review">继续复习</a>'
+        : plan.next === "read"
+          ? '<a class="btn btn-primary" href="articles.html?exam=' + exam + '">去阅读这些词</a>'
+          : '<a class="btn btn-primary" href="stats.html">看今天的复盘</a>';
+    document.getElementById("phase").textContent = plan.next === "done" ? "今天完成" : "这一步完成";
+    card.innerHTML = "<h2>" + (mode === "review" ? "这批复习做完了。" : "这批新词先标成当天已记忆。") + " 接下来按今天的学习链继续。</h2>" +
+      '<div class="choice-bar">' + next + '<a class="btn btn-ghost" href="index.html">返回今日学习</a></div>';
+  }
+  function showWord() {
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    delete card.dataset.locked;
+    paintProgress();
+    var word = Study.currentWord(run);
+    if (!word) { showDone(); return; }
+    var task = Study.currentTask(run);
+    if (!word || !task) { showDone(); return; }
+    var labels = { learn: "先认识", choice: "选择题", spell: "完整拼写" };
+    document.getElementById("phase").textContent = labels[task.kind] || "背词";
+    if (task.kind === "learn") {
+      var spoken = esc(word.example || "").replace(new RegExp("(" + word.head.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig"), "<mark>$1</mark>");
+      card.innerHTML = '<div class="fc-word">' + esc(word.head) + "</div>" +
+        '<div class="fc-phon">' + esc(word.phonetic) + " · " + esc(word.pos) + "</div>" +
+        '<div class="fc-meaning">' + esc(word.meaning) + "</div>" +
+        (word.example ? '<p class="fc-example">' + spoken + "</p>" : "") +
+        '<div class="choice-bar"><button type="button" class="btn btn-ghost" id="speakBtn">听发音</button>' +
+        '<button type="button" class="btn btn-primary" id="learnBtn">记住了</button></div>';
+      function speak() {
+        try {
+          if (!window.speechSynthesis) return;
+          window.speechSynthesis.cancel();
+          var utter = new SpeechSynthesisUtterance(word.head);
+          utter.lang = "en-US";
+          utter.rate = 0.9;
+          window.speechSynthesis.speak(utter);
+        } catch (err) {}
+      }
+      document.getElementById("speakBtn").addEventListener("click", speak);
+      document.getElementById("learnBtn").addEventListener("click", function () {
+        if (card.dataset.locked) return;
+        card.dataset.locked = "1";
+        var result = Study.answer(run, true);
+        if (result.done) showDone();
+        else showWord();
+      });
+      speak();
+      return;
+    }
+    if (task.kind === "spell") {
+      var pieces = String(word.head).split("").map(function (ch) {
+        return /[A-Za-z]/.test(ch) ? { kind: "letter", ch: ch.toLowerCase() } : { kind: "mark", ch: ch };
+      });
+      var letters = pieces.filter(function (piece) { return piece.kind === "letter"; });
+      var typed = [];
+      card.innerHTML = '<div class="fc-meaning" style="font-size:28px;margin:24px 0">' + esc(word.meaning) + "</div>" +
+        '<div class="spell-line" id="spellLine"></div>' +
+        '<input id="spellCatch" class="spell-catch" autocomplete="off" autocapitalize="none" aria-label="按字母拼写">' +
+        '<p class="page-sub" id="spellMsg">按字母输入，写满后自动核对</p>';
+      var line = document.getElementById("spellLine");
+      var catcher = document.getElementById("spellCatch");
+      function paint() {
+        var graded = typed.length === letters.length;
+        line.innerHTML = pieces.map(function (piece) {
+          if (piece.kind === "mark") return '<span class="spell-slot spell-mark">' + esc(piece.ch) + "</span>";
+          var index = letters.indexOf(piece);
+          var value = typed[index] || "";
+          var cls = "spell-slot";
+          if (!graded && index === typed.length) cls += " is-next";
+          if (graded) cls += typed[index] === piece.ch ? " is-ok" : " is-bad";
+          return '<span class="' + cls + '">' + esc(value) + "</span>";
+        }).join("");
+      }
+      function grade() {
+        paint();
+        var ok = typed.join("") === letters.map(function (piece) { return piece.ch; }).join("");
+        catcher.disabled = true;
+        if (!ok) {
+          document.getElementById("spellMsg").textContent = (Study.fileMiss(word, "fuzzy") ? "已放入半熟词本。" : "") + "红字是错的。正确拼写是 " + word.head + "。这一次不算。";
+          var next = document.createElement("button");
+          next.type = "button";
+          next.className = "btn btn-primary";
+          next.textContent = "下一题";
+          next.addEventListener("click", function () {
+            var missed = Study.answer(run, false);
+            if (missed.done) showDone();
+            else showWord();
+          });
+          card.appendChild(next);
+          return;
+        }
+        document.getElementById("spellMsg").textContent = "拼对了";
+        window.setTimeout(function () {
+          var result = Study.answer(run, true);
+          if (result.done) showDone();
+          else showWord();
+        }, 450);
+      }
+      function onKey(event) {
+        if (catcher.disabled) return;
+        if (event.key === "Backspace") {
+          typed.pop();
+          paint();
+          event.preventDefault();
+          return;
+        }
+        if (!/^[A-Za-z]$/.test(event.key) || typed.length >= letters.length) return;
+        typed.push(event.key.toLowerCase());
+        paint();
+        event.preventDefault();
+        if (typed.length === letters.length) grade();
+      }
+      if (document._spellKey) document.removeEventListener("keydown", document._spellKey);
+      document._spellKey = onKey;
+      document.addEventListener("keydown", onKey);
+      line.addEventListener("click", function () { catcher.focus(); });
+      catcher.focus();
+      paint();
+      return;
+    }
+    var options = '<div class="opt-group opt-stack">' + Study.choicesFor(word, exam).map(function (meaning) {
+      return '<button type="button" class="btn opt-btn" data-meaning="' + esc(meaning) + '">' + esc(meaning) + "</button>";
+    }).join("") + "</div>";
+    card.innerHTML = '<div class="fc-word">' + esc(word.head) + "</div>" +
+      '<div class="fc-phon">' + esc(word.phonetic) + " · " + esc(word.pos) + "</div>" + options;
+    card.querySelectorAll("[data-meaning]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        if (card.dataset.locked) return;
+        card.dataset.locked = "1";
+        var ok = button.dataset.meaning === word.meaning;
+        card.querySelectorAll("[data-meaning]").forEach(function (item) {
+          if (item.dataset.meaning === word.meaning) item.classList.add("is-right");
+          else if (item === button) item.classList.add("is-wrong");
+        });
+        if (!ok) {
+          var note = document.createElement("p");
+          note.className = "page-sub";
+          note.textContent = Study.fileMiss(word, "wrong")
+            ? "正确释义是「" + word.meaning + "」。这一次不算。已放入错题本。"
+            : "正确释义是「" + word.meaning + "」。这一次不算。";
+          if (word.example) {
+            var sample = document.createElement("p");
+            sample.className = "fc-example";
+            sample.textContent = word.example;
+            card.appendChild(sample);
+          }
+          var next = document.createElement("button");
+          next.type = "button";
+          next.className = "btn btn-primary";
+          next.textContent = "下一题";
+          next.addEventListener("click", function () {
+            var missed = Study.answer(run, false);
+            if (missed.done) showDone();
+            else showWord();
+          });
+          card.appendChild(note);
+          card.appendChild(next);
+          return;
+        }
+        window.setTimeout(function () {
+          var result = Study.answer(run, true);
+          if (result.done) showDone();
+          else showWord();
+        }, 450);
+      });
+    });
+  }
+  if (!run.active.length) showDone();
+  else showWord();
+})();
+</script>
+</body>
+</html>
