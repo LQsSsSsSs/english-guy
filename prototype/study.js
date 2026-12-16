@@ -1,7 +1,46 @@
-/* 今日学习原型。词库选择、7 词一组、答对 3 次后当天不再出现。只存在浏览器里。 */
+/* 今日学习。词库选择、7 词一组、答对 3 次后当天不再出现。
+   默认只用浏览器里的演示单词。后端可用时，页面先调用 useDeck：这时单词、新词数和待复习数来自后端，
+   答对的评分通过 /api/review 保存，答错的词记进词库页的错题本或半熟词本。 */
 var Study = (function () {
   var RECORDS = "eg.studyRecords";
   var RUN = "eg.studyRun";
+  var LEARNED = "eg.studyLiveLearned";   // 今天从后端队列里学完的词，段落页还要用
+
+  // 后端可用时不是 null：{ exam, words: {id: 卡片}, newIds: [], reviewIds: [], learnedIds: [] }
+  var live = null;
+
+  // 用 /api/deck 的结果替换演示单词。deck.source 必须是 "api"，演示数据不替换。
+  function useDeck(deck, examId) {
+    if (!deck || deck.source !== "api") return false;
+    var data = { exam: examId, words: {}, newIds: [], reviewIds: [], learnedIds: [] };
+    var add = function (list, ids) {
+      (list || []).forEach(function (card) {
+        data.words[card.id] = Object.assign({ example: "", books: [examId] }, card);
+        ids.push(card.id);
+      });
+    };
+    var saved = read(LEARNED, null);
+    if (saved && saved.date === today() && saved.exam === examId) add(saved.cards, data.learnedIds);
+    add(deck.newWords, data.newIds);
+    add(deck.reviewWords, data.reviewIds);
+    live = data;
+    return true;
+  }
+
+  // 读取个性页的设置和今日队列。后端可用时返回 true，并已调用 useDeck。
+  function loadBackend() {
+    if (!window.API || !API.loadProfile) return Promise.resolve(false);
+    return API.loadProfile()
+      .then(function () { return API.fetchDeck(); })
+      .then(function (res) { return res.code === 0 && useDeck(res.data, goalExam()); });
+  }
+
+  function isLive(examId) {
+    return !!live && live.exam === examId;
+  }
+  function saveReview(wordId, rating) {
+    if (window.API && API.submitReview) API.submitReview(wordId, rating);
+  }
 
   function read(key, fallback) {
     try {
@@ -20,21 +59,27 @@ var Study = (function () {
     return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate());
   }
   function pool(examId) {
+    if (isLive(examId)) return Object.keys(live.words).map(function (id) { return live.words[id]; });
     var bookIds = DB.books.filter(function (book) { return book.exam === examId; }).map(function (book) { return book.id; });
     return DB.words.filter(function (word) {
       return word.books.some(function (id) { return bookIds.indexOf(id) !== -1; });
     });
   }
   function records() { return read(RECORDS, {}); }
+  // 后端单词的编号和演示单词的编号会重复，本地记录分开存
+  function recordsKey(examId) {
+    return isLive(examId) ? examId + "@live" : examId;
+  }
   function recordOf(examId, id) {
-    var book = records()[examId];
+    var book = records()[recordsKey(examId)];
     return (book && book[String(id)]) || null;
   }
   function saveRecord(examId, id, patch) {
     var all = records();
-    var book = all[examId] || {};
+    var key = recordsKey(examId);
+    var book = all[key] || {};
     book[String(id)] = Object.assign({ reps: 0, status: "learning", day: "", lastResult: "" }, book[String(id)] || {}, patch);
-    all[examId] = book;
+    all[key] = book;
     write(RECORDS, all);
   }
   function profileLocal() {
@@ -61,6 +106,7 @@ var Study = (function () {
     return profileDefault();
   }
   function wordById(id) {
+    if (live && Object.prototype.hasOwnProperty.call(live.words, id)) return live.words[id];
     for (var i = 0; i < DB.words.length; i++) if (DB.words[i].id === Number(id)) return DB.words[i];
     return null;
   }
@@ -87,12 +133,15 @@ var Study = (function () {
     }).length;
   }
   function remainingNew(examId) {
+    // 后端每次都会给出「每日新词数」个新词，不管今天已经学了几个，所以每日新词数在本机统计
+    if (isLive(examId)) return Math.min(live.newIds.length, Math.max(0, quota() - live.learnedIds.length));
     return Math.max(0, quota(examId) - learnedToday(examId));
   }
   function availableNew(examId) {
     return Math.min(remainingNew(examId), unusedNewIds(examId).length);
   }
   function unusedNewIds(examId) {
+    if (isLive(examId)) return shuffle(live.newIds);
     var ids = pool(examId).filter(function (word) {
       var record = recordOf(examId, word.id);
       return !record || (record.status !== "today" && record.status !== "mastered");
@@ -100,6 +149,7 @@ var Study = (function () {
     return byPriority(examId, ids);
   }
   function reviewIds(examId) {
+    if (isLive(examId)) return shuffle(live.reviewIds);
     var ids = pool(examId).filter(function (word) {
       var record = recordOf(examId, word.id);
       return record && record.status === "today" && record.day && record.day < today();
@@ -124,6 +174,14 @@ var Study = (function () {
     return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate());
   }
   function readingWords(examId) {
+    if (isLive(examId)) {
+      // 后端的单词只要出现在演示段落里就算，不要求先在本地有记录
+      return pool(examId).filter(function (word) {
+        return (window.DB.passages || []).some(function (passage) {
+          return passage.words.indexOf(word.head) !== -1;
+        });
+      });
+    }
     return pool(examId).filter(function (word) {
       var record = recordOf(examId, word.id);
       if (!record) return false;
@@ -178,7 +236,8 @@ var Study = (function () {
   function chain(examId) {
     var waiting = reviewIds(examId).length;
     var reviewBusy = hasRun(examId, "review") || waiting > 0;
-    var learnBusy = hasRun(examId, "new") || availableNew(examId) > 0;
+    var left = isLive(examId) ? Math.max(0, quota() - live.learnedIds.length) : availableNew(examId);
+    var learnBusy = hasRun(examId, "new") || left > 0;
     var words = readingWords(examId);
     var passages = passagesFor(words);
     var pendingRead = words.filter(function (word) {
@@ -191,20 +250,25 @@ var Study = (function () {
     return {
       next: next,
       waiting: waiting,
-      remain: availableNew(examId),
+      remain: left,
       reviewBusy: reviewBusy,
       learnBusy: learnBusy,
       readBusy: readBusy,
       passages: passages,
       readingWords: words,
       pendingRead: pendingRead,
-      priority: priorityWords(examId),
+      priority: isLive(examId) ? [] : priorityWords(examId),
       mastered: learned.mastered,
       total: learned.total,
     };
   }
   function progress(examId) {
     var words = pool(examId);
+    if (isLive(examId)) {
+      // 后端只给出今天要学的词，所以这里统计的是今天的进度
+      var left = live.newIds.length + live.reviewIds.length;
+      return { mastered: live.learnedIds.length, total: left + live.learnedIds.length, waiting: live.reviewIds.length, live: true };
+    }
     var mastered = words.filter(function (word) {
       var record = recordOf(examId, word.id);
       return record && record.status === "mastered";
@@ -311,8 +375,19 @@ var Study = (function () {
     if (!raw || raw.exam) return {};
     return raw;
   }
+  function runKey(examId, mode) {
+    return isLive(examId) ? examId + ":live:" + mode : examId + ":" + mode;
+  }
   function loadRun(examId, mode) {
-    var run = readRuns()[examId + ":" + mode];
+    var run = readRuns()[runKey(examId, mode)];
+    if (run && isLive(examId)) {
+      // 后端今天给出的词和上次离开时可能不同，不在其中的词从这一轮里去掉
+      var known = function (id) { return Object.prototype.hasOwnProperty.call(live.words, id); };
+      run.pool = (run.pool || []).filter(known);
+      run.introduced = (run.introduced || []).filter(known);
+      run.active = (run.active || []).filter(known);
+      run.tasks = (run.tasks || []).filter(function (task) { return known(task.id); });
+    }
     if (run && run.date === today() && run.active && run.active.length) {
       if (!run.tasks || !run.tasks.length) {
         run.tasks = run.active.map(function (id) {
@@ -335,12 +410,12 @@ var Study = (function () {
     return freshRun(examId, mode);
   }
   function hasRun(examId, mode) {
-    var run = readRuns()[examId + ":" + mode];
+    var run = readRuns()[runKey(examId, mode)];
     return !!(run && run.date === today() && run.active && run.active.length);
   }
   function persist(run) {
     var all = readRuns();
-    all[run.exam + ":" + run.mode] = run;
+    all[runKey(run.exam, run.mode)] = run;
     write(RUN, all);
   }
   function currentTask(run) {
@@ -363,6 +438,16 @@ var Study = (function () {
   function finishWord(run, id) {
     var doneStatus = run.mode === "review" ? "mastered" : "today";
     saveRecord(run.exam, id, { status: doneStatus, reps: 3, day: today(), lastResult: "ok", priority: false });
+    if (isLive(run.exam)) {
+      // 一个词通过后，把它从今天的后端队列里去掉，并记一次「认识」
+      live.newIds = live.newIds.filter(function (item) { return item !== id; });
+      live.reviewIds = live.reviewIds.filter(function (item) { return item !== id; });
+      live.learnedIds.push(id);
+      var done = live.learnedIds.map(function (wordId) { return live.words[wordId]; });
+      write(LEARNED, { date: today(), exam: run.exam, cards: done });
+      // 这一轮里答错过这个词：记「模糊」，让它更快回到复习
+      saveReview(id, run.missed && run.missed[id] ? 3 : 4);
+    }
     run.active = run.active.filter(function (item) { return item !== id; });
     run.tasks = (run.tasks || []).filter(function (task) { return Number(task.id) !== Number(id); });
     if (run.cursor >= run.tasks.length) run.cursor = 0;
@@ -400,6 +485,8 @@ var Study = (function () {
       deferImmediate(run, id);
     } else if (task.kind === "choice") {
       if (!correct) {
+        run.missed = run.missed || {};
+        run.missed[id] = true;
         saveRecord(run.exam, id, { lastResult: "wrong", priority: true, status: (recordOf(run.exam, id) && recordOf(run.exam, id).status) || "learning" });
         run.tasks.push({ id: id, kind: "choice" });
       } else {
@@ -408,6 +495,8 @@ var Study = (function () {
         deferSameWordSpell(run, id);
       }
     } else if (!correct) {
+      run.missed = run.missed || {};
+      run.missed[id] = true;
       saveRecord(run.exam, id, { lastResult: "fuzzy", priority: true, status: (recordOf(run.exam, id) && recordOf(run.exam, id).status) || "learning" });
       run.tasks.push({ id: id, kind: "choice" });
     } else {
@@ -424,30 +513,13 @@ var Study = (function () {
     persist(run);
     return { done: done, word: wordById(id), reps: run.reps[id] || 0 };
   }
+  // 答错一个词。后端的单词同时记一次评分：选错释义记「忘了」，拼错记「想不起」
   function fileMiss(word, status) {
     if (!word || (status !== "wrong" && status !== "fuzzy")) return false;
-    var kept = { speak: 1, write: 1, read: 1 };
-    var map = read("eg.wordStatus", {});
-    var cache = read("eg.wordCache", {});
-    var snap = cache[String(word.id)];
-    var init = window.DB.statusInit || {};
-    var current = (snap && snap.status) || map[String(word.id)] || init[word.id] || "learning";
-    if (kept[current]) return false;
-    map[String(word.id)] = status;
-    write("eg.wordStatus", map);
-    cache[String(word.id)] = {
-      id: word.id,
-      head: word.head,
-      phonetic: word.phonetic || "",
-      pos: word.pos || "",
-      meaning: word.meaning || "",
-      example: word.example || "",
-      books: word.books || [],
-      reviews: (snap && snap.reviews) || [],
-      status: status,
-    };
-    write("eg.wordCache", cache);
-    return true;
+    var source = live ? "api" : "demo";
+    if (live) saveReview(word.id, status === "wrong" ? 1 : 2);
+    if (window.API && API.fileMiss) return API.fileMiss(word, status, source);
+    return false;
   }
   function weakWords() {
     var all = records();
@@ -472,6 +544,9 @@ var Study = (function () {
   }
 
   return {
+    useDeck: useDeck,
+    loadBackend: loadBackend,
+    isLive: isLive,
     goalExam: goalExam,
     profileDefault: profileDefault,
     fileMiss: fileMiss,

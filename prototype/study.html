@@ -31,15 +31,17 @@
   </div>
 </main>
 <script src="mock.js"></script>
+<script src="api.js"></script>
 <script src="study.js"></script>
 <script src="nav-active.js"></script>
 <script>
 (function () {
   var params = new URLSearchParams(location.search);
-  var exam = params.get("exam") || "cet6";
-  var mode = params.get("mode") === "review" ? "review" : "new";
   var names = { cet4: "四级", cet6: "六级", kaoyan: "考研", ielts: "雅思", toefl: "托福" };
-  var run = Study.loadRun(exam, mode);
+  // 只接受这五个考试名，地址栏里的其他内容不写进页面
+  var exam = names[params.get("exam")] ? params.get("exam") : "cet6";
+  var mode = params.get("mode") === "review" ? "review" : "new";
+  var run;
   var card = document.getElementById("card");
 
   function esc(s) {
@@ -81,7 +83,7 @@
       : plan.next === "review"
         ? '<a class="btn btn-primary" href="study.html?exam=' + exam + '&mode=review">继续复习</a>'
         : plan.next === "read"
-          ? '<a class="btn btn-primary" href="articles.html?exam=' + exam + '">去阅读这些词</a>'
+          ? '<a class="btn btn-primary" href="passages.html?exam=' + exam + '">去阅读这些词</a>'
           : '<a class="btn btn-primary" href="stats.html">看今天的复盘</a>';
     document.getElementById("phase").textContent = plan.next === "done" ? "今天完成" : "这一步完成";
     card.innerHTML = "<h2>" + (mode === "review" ? "这批复习做完了。" : "这批新词先标成当天已记忆。") + " 接下来按今天的学习链继续。</h2>" +
@@ -100,7 +102,7 @@
     if (task.kind === "learn") {
       var spoken = esc(word.example || "").replace(new RegExp("(" + word.head.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig"), "<mark>$1</mark>");
       card.innerHTML = '<div class="fc-word">' + esc(word.head) + "</div>" +
-        '<div class="fc-phon">' + esc(word.phonetic) + " · " + esc(word.pos) + "</div>" +
+        '<div class="fc-phon">' + esc(word.pos ? word.phonetic + " · " + word.pos : word.phonetic) + "</div>" +
         '<div class="fc-meaning">' + esc(word.meaning) + "</div>" +
         (word.example ? '<p class="fc-example">' + spoken + "</p>" : "") +
         '<div class="choice-bar"><button type="button" class="btn btn-ghost" id="speakBtn">听发音</button>' +
@@ -201,7 +203,7 @@
       return '<button type="button" class="btn opt-btn" data-meaning="' + esc(meaning) + '">' + esc(meaning) + "</button>";
     }).join("") + "</div>";
     card.innerHTML = '<div class="fc-word">' + esc(word.head) + "</div>" +
-      '<div class="fc-phon">' + esc(word.phonetic) + " · " + esc(word.pos) + "</div>" + options;
+      '<div class="fc-phon">' + esc(word.pos ? word.phonetic + " · " + word.pos : word.phonetic) + "</div>" + options;
     card.querySelectorAll("[data-meaning]").forEach(function (button) {
       button.addEventListener("click", function () {
         if (card.dataset.locked) return;
@@ -244,8 +246,12 @@
       });
     });
   }
-  if (!run.active.length) showDone();
-  else showWord();
+  // 后端可用时用后端的今日队列（只针对个性页设置的目标考试），否则用演示单词
+  Study.loadBackend().then(function () {
+    run = Study.loadRun(exam, mode);
+    if (!run.active.length) showDone();
+    else showWord();
+  });
 })();
 </script>
 </body>

@@ -83,7 +83,7 @@ class FavoriteIn(BaseModel):
     favorite: bool
 
 
-# ---------- 接口 ----------
+# ---------- 词库 ----------
 @app.get("/api/books")
 def get_books():
     return buddy.exam_books()
@@ -97,6 +97,7 @@ def get_book_words(exam: str, offset: int = 0, limit: int = 40):
     return page
 
 
+# ---------- 学习 ----------
 @app.get("/api/state")
 def get_state():
     return buddy.get_state()

@@ -1,6 +1,6 @@
 # Web 高保真原型
 
-English Guy 的 Web 端交互原型，纯静态 HTML/CSS/JS，无构建步骤、零外部依赖、离线可打开。启动后端时，今日队列、评分、学习偏好、文章列表、文章正文、读后练习、点词查词、文章收藏和词库（书架与单词列表）来自数据库；其余功能和后端没启动时的全部内容都是演示数据。
+English Guy 的 Web 端交互原型，纯静态 HTML/CSS/JS，无构建步骤、零外部依赖、离线可打开。启动后端时，今日队列、评分、学习偏好、文章列表、文章正文、读后练习、点词查词和文章收藏来自数据库；其余功能和后端没启动时的全部内容都是演示数据。
 
 ## 查看
 
@@ -24,8 +24,9 @@ cd prototype && python3 -m http.server 8899
 |---|---|---|---|
 | 今日学习 | `index.html` | 复习、新词、阅读三步 | 主按钮按这条链往下走。背词在 `study.html`，段落题在 `passage.html`。记错的词会排到后面的分组前面。见 `study.js` |
 | 词库 | `vocab.html` | 书架 / 错题本 / 半熟词本 / 熟悉词 | 按考试分组的单词书书架、单词列表与详情浮层、收藏归类 |
-| 推荐阅读 | `articles.html` | — | 按近期所学词 + 兴趣推荐文章；原型里用记错或模糊的词配写好的播客段落，真正的检索还没做 |
-| 阅读器 + 练习 | `article.html?id=1` | — | 每个单词可点击查词、命中词高亮、划词工具条、四类练习与判分、收藏；另有与 AI 探讨本文、一键分析薄弱点入口 |
+| 推荐阅读 | `articles.html` | — | 按近期所学词 + 兴趣推荐文章 |
+| 阅读器 + 练习 | `article.html?id=1` | — | 每个单词可点击查词、命中词高亮、划词工具条、四类练习与判分、收藏 |
+| 词汇段落 | `passages.html?exam=cet6`、`passage.html?exam=cet6&i=0` | — | 原型演示：用记错或模糊的词配写好的播客段落，每段做一道词义题。真正的检索还没做 |
 | 学习复盘 | `stats.html` | 数据概览 / 知识图谱 / 薄弱点分析 | 近 7 日曲线、单词关系图谱、薄弱点与建议 |
 | 个性 | `settings.html` | 学习偏好 / 兴趣话题 | 考试目标、兴趣、每日新词数；兴趣记录的自问自答与图片追问 |
 
@@ -39,7 +40,7 @@ cd prototype && python3 -m http.server 8899
 
 - `styles.css`：设计契约的样式单一来源（颜色、字体、组件、导航壳、标签栏）
 - `mock.js`：全部演示数据（书、词、图谱、兴趣示例、AI 演示回复、分析结论），字段与《项目框架文档》§8 的 API 契约对齐
-- `api.js`：API 层。十五个函数请求后端，其余仍是演示数据或浏览器本地存储；同时负责读写浏览器本地存储
+- `api.js`：API 层。十三个函数请求后端，其余仍是演示数据或浏览器本地存储；同时负责读写浏览器本地存储
 - `nav-active.js`：导航高亮、全局 toast、标签栏切换（`activateTab`）
 
 ## 本地存储
@@ -48,7 +49,10 @@ cd prototype && python3 -m http.server 8899
 
 | 键 | 内容 |
 |---|---|
-| `eg.wordStatus` | 单词归类的改动，格式 `{ 词 id: status }` |
+| `eg.wordStatus` | 演示单词归类的改动，格式 `{ 词 id: status }` |
+| `eg.wordCache` | 收藏到各个词本的词的快照，键是 `来源:词编号`（`api:` 是数据库里的词，`demo:` 是演示词），两类词的编号会重复，所以分开存 |
+| `eg.studyRecords`、`eg.studyRun` | 背词和段落题的本地进度；后端单词的记录用 `考试名@live` 和 `考试名:live:模式` 区分 |
+| `eg.studyLiveLearned` | 今天从后端队列里学完的词，用来在本机统计每日新词数，以及给段落页使用 |
 | `eg.interestNotes` | 兴趣记录（问题、回答、创建时间） |
 | `eg.discussion.<文章 id>` | 与 AI 探讨该文章的对话记录 |
 | `eg.reading.*` | 阅读页的字号、高亮等偏好 |
@@ -57,7 +61,9 @@ cd prototype && python3 -m http.server 8899
 
 - AI 相关功能（探讨文章、识图追问、语音转写、薄弱点分析）全部是演示内容，不调用真实模型。回复从预先写好的内容里按关键词选取；语音按钮按住超过一秒松开后填入一条预设的转写文字。
 - 图片追问只按文件名匹配预设的复述内容（文件名含 coffee 或 bike 时有专门内容，其余用通用内容）。图片只在当前编辑过程中留在内存里，保存的只是确认后的文字。
-- 后端可用时，书架和单词列表来自数据库里的五个考试词表，并注明 ECDICT 的许可。归类仍保存在本机。后端不可用时，书、词仍是演示数据；演示书架上托福没有词书。
+- 后端可用时，书架和单词列表来自数据库里的五个考试词表，并注明 ECDICT 的许可。归类仍保存在本机。后端不可用时，书、词仍是演示数据（单词列表是这个考试下所有演示词书的词）；演示书架上托福没有词书。
+- 后端可用时，背词页（认识、选释义、拼写）只用目标考试这一本词库的后端队列：新词和到期复习来自 `GET /api/deck`，答错时记一次评分，一个词通过时再记一次评分，都通过 `POST /api/review` 写入数据库；答错的词同时进入本机的错题本或半熟词本。首页的其他四本词库要先「换到这本词库」（会修改目标考试）才能学。后端没有记录「今天学了多少新词」，所以每日新词数在浏览器里统计，换一台设备或清空浏览器数据后会重新计算。
+- 段落列表是 `passages.html`（今日学习链的第 3 步），文章列表是 `articles.html`，两个页面都保留。段落仍是演示内容，只有后端队列里或今天学完的词恰好出现在演示段落里时才有题可做。
 - 图谱关系和薄弱点结论仍是演示数据。
 - 标签切换只改变显示与隐藏，各标签的脚本只操作自己区块内的元素。
 
@@ -74,6 +80,8 @@ cd prototype && python3 -m http.server 8899
 | `updateProfile` | `POST /api/profile` |
 | `fetchArticles` | `GET /api/articles` |
 | `fetchArticle` | `GET /api/article/{id}` |
+| `fetchBooks` | `GET /api/books` |
+| `fetchWords` | `GET /api/books/{exam}/words` |
 | `fetchExercises` | `GET /api/article/{id}/exercises` |
 | `submitAttempt` | `POST /api/exercise/answer` |
 | `startNewExerciseSet` | `POST /api/article/{id}/exercises` |
@@ -82,8 +90,6 @@ cd prototype && python3 -m http.server 8899
 | `setArticleFavorite` | `POST /api/article/{id}/favorite` |
 | `skipArticles` | `POST /api/articles/skip` |
 | `restoreArticles` | `POST /api/articles/restore` |
-| `fetchBooks` | `GET /api/books` |
-| `fetchWords` | `GET /api/books/{exam}/words` |
 
 阅读页（`article.html`）的几个行为：
 
@@ -93,4 +99,4 @@ cd prototype && python3 -m http.server 8899
 - 文章页和文章列表页都有收藏按钮。列表页的「清空推荐」会先确认，清空后只保留已收藏的文章；「再次推荐」恢复之前清空的文章。收藏、清空、再次推荐只能由后端完成，后端没启动时页面提示稍后重试，数据不变。
 - 设置页的「AI 生成文章的比例」滑动条（0 到 100%）随学习偏好一起保存；生成文章尚未开放，目前只是保存。
 
-接一个新的函数时，在该函数里调用 `fromBackend(路径, 转换函数, 演示数据函数)`，写好把后端返回内容转成页面结构的转换函数即可，页面代码不用改。没有演示数据可以代替的操作（收藏、清空等）用 `mustBackend`，后端不可用时返回 `code` 不为 0。词库的书架和单词列表已经接上后端，归类仍在浏览器本地。尚未接后端的函数（统计、兴趣记录、对话、薄弱点分析）的注释里标了将来对应的后端路径。
+接一个新的函数时，在该函数里调用 `fromBackend(路径, 转换函数, 演示数据函数)`，写好把后端返回内容转成页面结构的转换函数即可，页面代码不用改。没有演示数据可以代替的操作（收藏、清空等）用 `mustBackend`，后端不可用时返回 `code` 不为 0。尚未接后端的函数（统计、兴趣记录、对话、薄弱点分析）的注释里标了将来对应的后端路径。

@@ -319,8 +319,7 @@
     var ratio = user.genRatio !== undefined ? user.genRatio : 50;
     genRatioInput.value = ratio;
     genRatioValue.innerHTML = ratio + "<small> %</small>";
-    var daily = Math.max(7, Number(user.dailyNew) || 7);
-    dailyNewInput.value = daily;
+    dailyNewInput.value = Math.max(7, Number(user.dailyNew) || 7);
     syncDailyNewLabel();
     initFontSize();
     initHighlight();

@@ -46,14 +46,23 @@
   function esc(s) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
   }
-  function chainCard(item, featured) {
+  function chainCard(item, featured, goal) {
     var progress = Study.progress(item[0]);
+    var backend = Study.isLive(goal);   // 今天的队列来自后端
+    if (backend && !featured) {
+      // 后端的今日队列只针对一本词库，其他词库要先切换过去
+      return '<article class="card">' +
+        '<div class="eyebrow">' + esc(item[2]) + '</div>' +
+        '<h2 class="entry-title">' + esc(item[1]) + '</h2>' +
+        '<p class="page-sub">换到这本词库后，今天的复习和新词都从这本词库里取。</p>' +
+        '<div class="choice-bar"><button type="button" class="btn btn-primary" data-switch="' + item[0] + '">换到这本词库</button></div></article>';
+    }
     var pct = progress.total ? Math.round(progress.mastered / progress.total * 100) : 0;
     if (!progress.total) {
       return '<article class="card">' +
         '<div class="eyebrow">' + esc(item[2]) + '</div>' +
         '<h2 class="entry-title">' + esc(item[1]) + '</h2>' +
-        '<p class="page-sub">这本词库还没有词，暂时不能学。</p></article>';
+        '<p class="page-sub">' + (backend ? "今天的词都学完了，可以换一本词库。" : "这本词库还没有词，暂时不能学。") + '</p></article>';
     }
     var plan = Study.chain(item[0]);
     var reviewText = plan.reviewBusy ? (plan.waiting ? "还有 " + plan.waiting + " 个" : "还没做完") : "今天这一步完成";
@@ -64,7 +73,7 @@
       : plan.next === "new"
         ? '<a class="btn btn-primary" data-start="' + item[0] + '" href="study.html?exam=' + item[0] + '&mode=new">' + (Study.hasRun(item[0], "new") ? "继续新词" : "学习新词") + "</a>"
         : plan.next === "read"
-          ? '<a class="btn btn-primary" href="articles.html?exam=' + item[0] + '">去阅读</a>'
+          ? '<a class="btn btn-primary" href="passages.html?exam=' + item[0] + '">去阅读</a>'
           : '<a class="btn btn-primary" href="stats.html">看今天的复盘</a>';
     var steps = featured
       ? '<ol class="chain">' +
@@ -74,12 +83,14 @@
         "</ol>"
       : "";
     var side = featured && plan.readingWords.length && plan.next !== "read" && plan.next !== "done"
-      ? '<a class="btn btn-ghost" href="articles.html?exam=' + item[0] + '">先看能读的词</a>'
+      ? '<a class="btn btn-ghost" href="passages.html?exam=' + item[0] + '">先看能读的词</a>'
       : "";
     return '<article class="card">' +
       '<div class="eyebrow">' + esc(item[2]) + '</div>' +
       '<h2 class="entry-title">' + esc(item[1]) + '</h2>' +
-      '<p class="page-sub" style="margin-bottom:12px">已记忆 ' + progress.mastered + " / " + progress.total + "</p>" +
+      '<p class="page-sub" style="margin-bottom:12px">' + (progress.live
+        ? "今天共 " + progress.total + " 个词，已学完 " + progress.mastered + " 个"
+        : "已记忆 " + progress.mastered + " / " + progress.total) + "</p>" +
       '<div class="deck-strip" style="margin-bottom:14px"><span class="strip-rule"><i class="strip-fill" style="width:' + pct + '%"></i></span></div>' +
       steps +
       '<div class="choice-bar">' + action + side + "</div></article>";
@@ -88,12 +99,18 @@
     var goal = Study.goalExam();
     var featured = exams.filter(function (item) { return item[0] === goal; })[0] || exams[0];
     var others = exams.filter(function (item) { return item[0] !== featured[0]; });
-    document.getElementById("featured").innerHTML = chainCard(featured, true);
-    document.getElementById("otherList").innerHTML = others.map(function (item) { return chainCard(item, false); }).join("");
+    document.getElementById("featured").innerHTML = chainCard(featured, true, goal);
+    document.getElementById("otherList").innerHTML = others.map(function (item) { return chainCard(item, false, goal); }).join("");
     document.getElementById("pageSub").textContent = "当前是" + featured[1] + "。今天按复习、新词、阅读这条链往下做。其他词库在「换一本」里。";
   }
+  document.getElementById("bookArea").addEventListener("click", function (event) {
+    var button = event.target.closest("[data-switch]");
+    if (!button) return;
+    button.disabled = true;
+    API.updateProfile({ exam: button.dataset.switch }).then(function () { location.reload(); });
+  });
   render();
-  if (window.API && API.loadProfile) API.loadProfile().then(render);
+  Study.loadBackend().then(render);
 })();
 </script>
 </body>

@@ -228,7 +228,7 @@
     if (res.code !== 0) { showToast("归类失败，请重试"); return; }
     word.status = status;
     word.statusLabel = label(status);
-    if (state.live) API.rememberWord(word);
+    if (state.live) API.rememberWord(word, "api");
     state.menuId = null;
     closeSheet();
     renderAll();

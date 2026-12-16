@@ -18,11 +18,12 @@
 </aside>
 <main class="app-content">
   <div class="page-inner">
-    <a class="btn btn-ghost" id="back" href="articles.html">返回推荐阅读</a>
+    <a class="btn btn-ghost" id="back" href="passages.html">返回推荐阅读</a>
     <div id="root"></div>
   </div>
 </main>
 <script src="mock.js"></script>
+<script src="api.js"></script>
 <script src="study.js"></script>
 <script src="nav-active.js"></script>
 <script>
@@ -30,9 +31,10 @@
   var params = new URLSearchParams(location.search);
   var exam = params.get("exam") || Study.goalExam();
   var index = Number(params.get("i") || 0);
+  function start() {
   var passage = (DB.passages || [])[index];
   var root = document.getElementById("root");
-  document.getElementById("back").href = "articles.html?exam=" + encodeURIComponent(exam);
+  document.getElementById("back").href = "passages.html?exam=" + encodeURIComponent(exam);
 
   function esc(s) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
@@ -103,6 +105,8 @@
       : "这几题都对了，今天的阅读记下来了。";
     document.getElementById("grade").hidden = true;
   });
+  }
+  Study.loadBackend().then(start, start);
 })();
 </script>
 </body>

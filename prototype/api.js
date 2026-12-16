@@ -2,10 +2,10 @@
    数据源开关决定数据从哪里来：
      "auto"（默认）先请求后端（/api/...），后端没启动或请求失败时改用演示数据；
      "demo" 完全不请求后端，只用 mock.js 里的演示数据。
-   已接后端的函数：loadProfile、fetchDeck、submitReview、updateProfile、fetchArticles、fetchArticle、
+   已接后端的函数：fetchDeck、submitReview、loadProfile、updateProfile、fetchArticles、fetchArticle、
    fetchExercises、submitAttempt、startNewExerciseSet、requestDueToday、lookupWord、
    setArticleFavorite、skipArticles、restoreArticles、fetchBooks、fetchWords。
-   词库归类仍在浏览器本地。其余函数仍是演示数据，等后端有了对应接口再接。 */
+   其余函数仍是演示数据或浏览器本地存储，等后端有了对应接口再接。 */
 
 var DATA_SOURCE = "auto";
 
@@ -65,8 +65,8 @@ async function loadProfile() {
       window.DB.user.exam = u.exam;
       window.DB.user.dailyNew = u.daily_new;
       window.DB.user.interests = String(u.interests || "").split(",").filter(Boolean);
-      window.DB.user.genRatio = res.gen_ratio;
       fromBackend = true;
+      window.DB.user.genRatio = res.gen_ratio;
     } catch (err) {
       console.warn("[api.js] 后端不可用，学习偏好使用演示数据：（" + (err.message || err) + "）");
     }
@@ -134,16 +134,17 @@ function convertArticle(article) {
   };
 }
 
-// GET /api/deck → { date, newWords[], reviewWords[] }
+// GET /api/deck → { source, date, newWords[], reviewWords[] }；source 为 "api" 或 "demo"
 async function fetchDeck(date) {
   var fallback = async function () {
     await delay(400);
-    return { code: 0, data: window.DB.deck };
+    return { code: 0, data: Object.assign({ source: "demo" }, window.DB.deck) };
   };
   return fromBackend("/api/deck", function (data) {
     var cards = (data.deck || []).map(convertCard);
     var isNew = function (i) { return data.deck[i].state === "new"; };
     var deck = {
+      source: "api",
       date: localDate(),
       newWords: cards.filter(function (c, i) { return isNew(i); }),
       reviewWords: cards.filter(function (c, i) { return !isNew(i); }),
@@ -362,22 +363,30 @@ function demoBooks() {
   return exams;
 }
 
-function demoWordPage(bookId) {
+// bookIds 是一本或多本演示词书的编号
+function demoWordPage(bookIds) {
   var map = statusMap();
-  var list = window.DB.words.filter(function (w) { return w.books.indexOf(bookId) !== -1; })
-    .map(function (w) { return decorate(w, map); });
+  var list = window.DB.words.filter(function (w) {
+    return w.books.some(function (id) { return bookIds.indexOf(id) !== -1; });
+  }).map(function (w) { return decorate(w, map); });
   return { total: list.length, offset: 0, limit: list.length || 40, words: list };
 }
 
-function liveStatus(wordId) {
-  var cache = readJSON(LS.wordCache, {});
-  var snap = cache[String(wordId)];
+// 本地归类按「来源:编号」保存。演示单词和数据库单词的编号会重复，所以分开存。
+function wordKey(wordId, source) {
+  return (source === "api" ? "api:" : "demo:") + wordId;
+}
+
+var KEPT_STATUS = { speak: 1, write: 1, read: 1 };   // 这三档归类不被「记错」覆盖
+
+function liveStatus(wordId, source) {
+  var snap = readJSON(LS.wordCache, {})[wordKey(wordId, source)];
   return snap && snap.status ? snap.status : "learning";
 }
 
-function rememberWord(word) {
+function rememberWord(word, source) {
   var cache = readJSON(LS.wordCache, {});
-  cache[String(word.id)] = {
+  cache[wordKey(word.id, source)] = {
     id: word.id,
     head: word.head,
     phonetic: word.phonetic || "",
@@ -389,6 +398,36 @@ function rememberWord(word) {
     status: word.status || "learning",
   };
   writeJSON(LS.wordCache, cache);
+}
+
+// 背词或读段落时答错一个词：把它放进本地的错题本或半熟词本。已经是「会说 / 会写 / 会读」的词不动。
+function fileMiss(word, status, source) {
+  if (!word || (status !== "wrong" && status !== "fuzzy")) return false;
+  var map = readJSON(LS.wordStatus, {});
+  var cache = readJSON(LS.wordCache, {});
+  var key = wordKey(word.id, source);
+  var snap = cache[key];
+  var current = snap && snap.status ? snap.status
+    : source === "api" ? "learning"
+    : map[String(word.id)] || (window.DB.statusInit || {})[word.id] || "learning";
+  if (KEPT_STATUS[current]) return false;
+  if (source !== "api") {
+    map[String(word.id)] = status;
+    writeJSON(LS.wordStatus, map);
+  }
+  cache[key] = {
+    id: word.id,
+    head: word.head,
+    phonetic: word.phonetic || "",
+    pos: word.pos || "",
+    meaning: word.meaning || "",
+    example: word.example || "",
+    books: word.books || [],
+    reviews: (snap && snap.reviews) || [],
+    status: status,
+  };
+  writeJSON(LS.wordCache, cache);
+  return true;
 }
 
 function cachedCollectedWords() {
@@ -423,14 +462,14 @@ async function fetchWords(bookId, offset, limit) {
   limit = limit || 40;
   if (DATA_SOURCE === "demo") {
     await delay(350);
-    return { code: 0, data: demoWordPage(bookId), source: "demo" };
+    return { code: 0, data: demoWordPage([bookId]), source: "demo" };
   }
   try {
     var body = await request(
       "/api/books/" + encodeURIComponent(bookId) + "/words?offset=" + offset + "&limit=" + limit
     );
     body.words = (body.words || []).map(function (word) {
-      var status = liveStatus(word.id);
+      var status = liveStatus(word.id, "api");
       return Object.assign({ example: "", reviews: [], books: [bookId] }, word, {
         status: status,
         statusLabel: window.DB.statusLabels[status],
@@ -439,7 +478,9 @@ async function fetchWords(bookId, offset, limit) {
     return { code: 0, data: body, source: "api" };
   } catch (err) {
     console.warn("[api.js] 后端不可用，以下改用演示数据：/api/books/" + bookId + "/words（" + (err.message || err) + "）");
-    return { code: 0, data: demoWordPage(bookId), source: "demo" };
+    // 这里的 bookId 是考试名，演示数据里没有同名词书，改用这个考试下的全部演示词书
+    var examBooks = window.DB.books.filter(function (b) { return b.exam === bookId; }).map(function (b) { return b.id; });
+    return { code: 0, data: demoWordPage(examBooks), source: "demo" };
   }
 }
 
@@ -624,6 +665,7 @@ Object.assign(window.API, {
   fetchBooks,
   fetchWords,
   rememberWord,
+  fileMiss,
   cachedCollectedWords,
   fetchWordsByStatus,
   updateWordStatus,

@@ -122,21 +122,24 @@
 (function () {
   var names = { cet4: "四级", cet6: "六级", kaoyan: "考研", ielts: "雅思", toefl: "托福" };
   var exam = Study.goalExam();
-  var plan = Study.chain(exam);
-  var root = document.getElementById("chain-root");
-  function esc(s) {
-    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+  function start() {
+    var plan = Study.chain(exam);
+    var root = document.getElementById("chain-root");
+    function esc(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+    }
+    var nextLabel = { review: "下一步是复习", "new": "下一步是新词", read: "下一步是阅读", done: "今天这条链做完了" };
+    var priority = plan.priority.length
+      ? plan.priority.map(function (word) { return esc(word.head); }).join("、")
+      : "没有";
+    root.innerHTML = '<section class="card" style="margin-bottom:24px">' +
+      '<div class="eyebrow">' + esc(names[exam] || exam) + '</div>' +
+      '<h2>学习链</h2>' +
+      '<p class="page-sub">已记忆 ' + plan.mastered + ' / ' + plan.total + '。' + (nextLabel[plan.next] || "") + '。</p>' +
+      '<p>优先再出现的词：' + priority + '</p>' +
+      '<div class="choice-bar"><a class="btn btn-primary" href="index.html">回到今日学习</a></div></section>';
   }
-  var nextLabel = { review: "下一步是复习", "new": "下一步是新词", read: "下一步是阅读", done: "今天这条链做完了" };
-  var priority = plan.priority.length
-    ? plan.priority.map(function (word) { return esc(word.head); }).join("、")
-    : "没有";
-  root.innerHTML = '<section class="card" style="margin-bottom:24px">' +
-    '<div class="eyebrow">' + esc(names[exam] || exam) + '</div>' +
-    '<h2>学习链</h2>' +
-    '<p class="page-sub">已记忆 ' + plan.mastered + ' / ' + plan.total + '。' + (nextLabel[plan.next] || "") + '。</p>' +
-    '<p>优先再出现的词：' + priority + '</p>' +
-    '<div class="choice-bar"><a class="btn btn-primary" href="index.html">回到今日学习</a></div></section>';
+  Study.loadBackend().then(start, start);
 })();
 </script>
 <script>
