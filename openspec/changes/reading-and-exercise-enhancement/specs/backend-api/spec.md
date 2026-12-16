@@ -108,7 +108,7 @@
 
 ### Requirement: 学习偏好里的文章来源比例
 
-`GET /api/state` SHALL 返回 `gen_ratio`，取值为 0、25、50、75、100 之一，表示 AI 生成文章所占的百分比，默认 50。`POST /api/profile` SHALL 接受可选的 `gen_ratio`，取值不在上述五个之内时按 50 处理。
+`GET /api/state` SHALL 返回 `gen_ratio`，取值为 0 到 100 的整数，表示 AI 生成文章所占的百分比，默认 50。`POST /api/profile` SHALL 接受可选的 `gen_ratio`，取值不在 0 到 100 的整数范围内时按 50 处理。
 
 #### Scenario: 保存来源比例
 
@@ -118,7 +118,7 @@
 
 #### Scenario: 非法的取值
 
-- **WHEN** 以 `{"gen_ratio": 33}` 请求 `POST /api/profile`
+- **WHEN** 以 `{"gen_ratio": 101}` 请求 `POST /api/profile`
 
 - **THEN** 保存为 50
 

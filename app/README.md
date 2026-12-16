@@ -126,7 +126,7 @@ python3 english_buddy.py ingest /path/to/cet4.json cet4
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/api/state` | 画像 + 学习统计 + 各考试词库规模 + 文章来源比例 `gen_ratio` |
-| POST | `/api/profile` | 更新考试/行业/兴趣/每日新词，可选 `gen_ratio`（0/25/50/75/100，其他值按 50） |
+| POST | `/api/profile` | 更新考试/行业/兴趣/每日新词，可选 `gen_ratio`（0 到 100 的整数，超出范围按 50） |
 | GET | `/api/deck` | 今日队列（到期复习 + 新词） |
 | POST | `/api/review` | `{word_id, rating:1-4}` → 返回下次到期日 |
 | GET | `/api/articles` | 推荐文章（含 score / hits / reasons / favorite）；不返回已略过的，已收藏的排最前 |

@@ -783,7 +783,7 @@ def get_article(article_id, user_id=1):
 # --------------------------------------------------------------------------
 # 10. 读后练习的保存与判分、查词、文章收藏与略过、来源比例
 # --------------------------------------------------------------------------
-GEN_RATIOS = (0, 25, 50, 75, 100)
+GEN_RATIO_RANGE = range(0, 101)
 TYPE_TITLES = {"cloze": "选词填空", "tf": "判断正误", "meaning": "词义理解", "speaking": "口语表达"}
 # 作答前发给浏览器的提示；不透露答案
 TYPE_HINTS = {"cloze": "从选项中选出最适合填入空白处的单词。",
@@ -931,9 +931,9 @@ def restore_recommendations() -> int:
 
 
 def save_gen_ratio(value) -> None:
-    """来源比例只接受 0/25/50/75/100，其他取值按 50 保存。"""
-    ratio = int(value) if isinstance(value, int) else 50
-    db.set_setting(1, "gen_ratio", ratio if ratio in GEN_RATIOS else 50)
+    """来源比例是 0 到 100 的整数（百分比）；其他取值按 50 保存。"""
+    ratio = int(value) if isinstance(value, int) and not isinstance(value, bool) else 50
+    db.set_setting(1, "gen_ratio", ratio if ratio in GEN_RATIO_RANGE else 50)
 
 
 def main():

@@ -262,6 +262,10 @@ def test_gen_ratio():
     assert client.post("/api/profile", json={"gen_ratio": 25}).status_code == 200
     assert client.get("/api/state").json()["gen_ratio"] == 25
     client.post("/api/profile", json={"gen_ratio": 33})
+    assert client.get("/api/state").json()["gen_ratio"] == 33
+    client.post("/api/profile", json={"gen_ratio": 0})
+    assert client.get("/api/state").json()["gen_ratio"] == 0
+    client.post("/api/profile", json={"gen_ratio": 101})
     assert client.get("/api/state").json()["gen_ratio"] == 50
     client.post("/api/profile", json={"gen_ratio": 100})
     assert client.get("/api/state").json()["gen_ratio"] == 100
