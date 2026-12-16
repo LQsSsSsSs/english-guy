@@ -117,6 +117,19 @@
         </div>
       </div>
 
+      <div class="field">
+        <div class="field-label">文章来源比例
+          <span class="field-hint">AI 生成文章尚未开放，选择后先保存、暂不生效</span>
+        </div>
+        <div class="chip-row" id="ratio-group">
+          <button type="button" class="chip" data-value="0">全部抓取</button>
+          <button type="button" class="chip" data-value="25">抓取为主</button>
+          <button type="button" class="chip" data-value="50">各一半</button>
+          <button type="button" class="chip" data-value="75">生成为主</button>
+          <button type="button" class="chip" data-value="100">全部生成</button>
+        </div>
+      </div>
+
       <button type="submit" class="btn btn-primary" id="save-btn">保存设置</button>
     </form>
 
@@ -197,6 +210,7 @@
 
   var examGroup = document.getElementById("exam-group");
   var interestGroup = document.getElementById("interest-group");
+  var ratioGroup = document.getElementById("ratio-group");
   var dailyNewInput = document.getElementById("daily-new");
   var dailyNewValue = document.getElementById("daily-new-value");
   var saveBtn = document.getElementById("save-btn");
@@ -232,6 +246,7 @@
   }
   bindChipToggle(examGroup, false);
   bindChipToggle(interestGroup, true);
+  bindChipToggle(ratioGroup, false);
 
   /* ===== 每日新词数滑块 ===== */
   function syncDailyNewLabel() {
@@ -246,6 +261,8 @@
     if (!exam) { showToast("请先选择考试目标"); return; }
     var interests = getSelectedValues(interestGroup);
     if (!interests.length) { showToast("至少保留一个兴趣话题"); return; }
+    var ratio = getSelectedValues(ratioGroup)[0];
+    if (ratio === undefined) { ratio = "50"; }
 
     saveBtn.disabled = true;
     saveBtn.textContent = "保存中…";
@@ -254,6 +271,7 @@
         exam: exam,
         daily_new: Number(dailyNewInput.value),
         interests: interests,
+        gen_ratio: Number(ratio),
       });
       if (res.code === 0) {
         showToast("已保存");
@@ -296,6 +314,7 @@
     var user = window.DB.user;
     setChipSelected(examGroup, EXAMS.indexOf(user.exam) !== -1 ? user.exam : "cet4", false);
     setChipSelected(interestGroup, user.interests, true);
+    setChipSelected(ratioGroup, String(user.genRatio !== undefined ? user.genRatio : 50), false);
     dailyNewInput.value = user.dailyNew;
     syncDailyNewLabel();
     initFontSize();

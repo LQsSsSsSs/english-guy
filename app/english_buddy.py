@@ -866,7 +866,8 @@ def grade_exercise(user_id, set_id, eid, choice):
     if not repeated:
         db.add_answer_log(user_id, "exercise", set_id, int(correct), {"eid": eid, "choice": choice}, _now())
     return {"correct": correct, "answer": it["options"][it["answer"]], "answer_index": it["answer"],
-            "explain": it["explain"], "word": it["word"], "word_id": it["word_id"], "repeated": repeated}
+            "explain": it["explain"], "word": it.get("word"), "word_id": it.get("word_id"),
+            "repeated": repeated}
 
 
 def request_due_today(word_id):
