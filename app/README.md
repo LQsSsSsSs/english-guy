@@ -129,6 +129,8 @@ python english_buddy.py ingest ../data/exam-vocabulary.csv ecdict-exam
 | POST | `/api/exercise/answer` | `{set_id, eid, answer}` → 判分结果，并写入答题记录；重复提交按第一次的选择返回 |
 | POST | `/api/word/{word_id}/due-today` | 把一个词放回今日队列（只改到期时间） |
 | GET | `/api/word/{form}` | 按原形查词：释义 + 最多三句例句（取自已保存的文章） |
+| POST | `/api/ai/word` | `{word}` 请模型解释词库里没有的词；不是单词时返回 `{found: false, form}` |
+| POST | `/api/ai/text` | `{action: explain / translate / summarize, text}` 请模型处理选中的英文，返回中文结果 |
 | POST | `/api/article/{id}/favorite` | `{favorite: true/false}` 收藏或取消收藏 |
 | POST | `/api/articles/skip` | 清空推荐：把当前推荐里未收藏的文章标记为略过 |
 | POST | `/api/articles/restore` | 再次推荐：取消全部略过，并抓取一次新文章 |
@@ -136,6 +138,15 @@ python english_buddy.py ingest ../data/exam-vocabulary.csv ecdict-exam
 | GET | `/api/fetch/status` | 抓取进度 |
 
 文章源在 `FEEDS` 里（BBC Business / Technology / Science、Guardian、Ars Technica、ScienceDaily），**只抓标题+正文，不存图片**。
+
+### 模型功能的配置
+
+两条 `/api/ai/` 路由调用 DeepSeek，调用代码只在 `llm.py` 里。
+
+- **密钥**：先读环境变量 `DEEPSEEK_API_KEY`；没有时读仓库根目录的 `API（不上传github）/deepseek.txt`（内容是 `api:` 加上密钥，也可以只写密钥）。这个文件夹已在 `.gitignore` 里，不要把密钥写进代码、文档或提交。没有配置密钥时，两条路由返回状态码 503 和 `{"error": "model not configured"}`。
+- **模型地址和型号**：环境变量 `DEEPSEEK_BASE_URL`（默认 `https://api.deepseek.com`）和 `DEEPSEEK_MODEL`（默认 `deepseek-flash`）。
+- **出错方式**：模型出错或超时时返回 503 和 `{"error": "model unavailable"}`；请求体不合法（单词里有字母、撇号、连字符以外的字符，文字为空或超过 2000 个字符，操作名称不合法）时返回 500 和 `{"error": "bad request"}`，这时不请求模型。
+- **缓存**：模型的答案保存在 `model_answer` 表里，按「请求类型 + 输入内容的指纹」区分；同样的请求直接返回已保存的答案，不再调用模型。更换模型型号后旧答案仍会命中；需要清空时删除这张表的内容即可。
 
 ---
 

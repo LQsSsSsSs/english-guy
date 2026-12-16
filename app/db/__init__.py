@@ -45,13 +45,15 @@ __all__ = [
     "word_by_head", "word_forms", "words_by_heads", "words_in_exam",
 ]
 
-from .models import ArticleStatus, SavedExerciseSet, UserSetting
+from .models import ArticleStatus, ModelAnswer, SavedExerciseSet, UserSetting
 from .queries import (
     add_answer_log,
+    add_model_answer,
     answered_choices,
     article_statuses,
     articles_with_text,
     exercise_set_by_id,
+    get_model_answer,
     get_setting,
     latest_exercise_set,
     restore_articles,
@@ -64,9 +66,9 @@ from .queries import (
 )
 
 __all__ += [
-    "ArticleStatus", "SavedExerciseSet", "UserSetting",
-    "add_answer_log", "answered_choices", "article_statuses", "articles_with_text",
-    "exercise_set_by_id", "get_setting", "latest_exercise_set", "restore_articles",
+    "ArticleStatus", "ModelAnswer", "SavedExerciseSet", "UserSetting",
+    "add_answer_log", "add_model_answer", "answered_choices", "article_statuses", "articles_with_text",
+    "exercise_set_by_id", "get_model_answer", "get_setting", "latest_exercise_set", "restore_articles",
     "save_exercise_set", "set_article_favorite", "set_due_today", "set_setting",
     "skip_articles", "word_by_id",
 ]

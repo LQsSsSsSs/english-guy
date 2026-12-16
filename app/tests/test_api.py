@@ -19,6 +19,7 @@ from fastapi.testclient import TestClient                                     # 
 
 import db                                                                     # noqa: E402
 import english_buddy                                                          # noqa: E402
+import llm                                                                        # noqa: E402
 from api import app                                                           # noqa: E402
 
 english_buddy.init_db()
@@ -379,3 +380,88 @@ def test_gen_ratio():
     # 不传时保持原值
     client.post("/api/profile", json={})
     assert client.get("/api/state").json()["gen_ratio"] == 100
+
+
+# ---------- 模型功能：用假的模型调用代替真实请求，不访问网络 ----------
+def _counting(fake):
+    """包一层计数器，记录模型函数被调用了多少次。"""
+    calls = []
+
+    def wrapper(*args):
+        calls.append(args)
+        return fake(*args)
+
+    wrapper.calls = calls
+    return wrapper
+
+
+def test_ai_word_answer_and_cache(monkeypatch):
+    fake = _counting(lambda word: {"head": word, "phonetic": "/s/", "pos": "n.", "meaning": "机缘巧合", "example": "What serendipity!"})
+    monkeypatch.setattr(english_buddy.llm, "explain_word", fake)
+    first = client.post("/api/ai/word", json={"word": "Serendipity"})
+    second = client.post("/api/ai/word", json={"word": "serendipity"})
+    assert first.status_code == second.status_code == 200
+    body = first.json()
+    assert body["found"] is True and body["source"] == "model"
+    assert body["meaning"] == "机缘巧合" and body["example"] == "What serendipity!"
+    assert second.json() == body
+    assert len(fake.calls) == 1                        # 第二次命中缓存，模型只被调用一次
+    assert db.get_model_answer("word", english_buddy._answer_key("serendipity"))["input_text"] == "serendipity"
+
+
+def test_ai_word_not_a_word(monkeypatch):
+    monkeypatch.setattr(english_buddy.llm, "explain_word", _counting(lambda word: None))
+    res = client.post("/api/ai/word", json={"word": "asdfghjkl"})
+    assert res.status_code == 200 and res.json() == {"found": False, "form": "asdfghjkl"}
+
+
+def test_ai_text_actions_do_not_share_cache(monkeypatch):
+    fake = _counting(lambda action, text: f"{action} 的结果")
+    monkeypatch.setattr(english_buddy.llm, "handle_text", fake)
+    text = "Factories emit carbon dioxide."
+    for action in ("translate", "explain"):
+        res = client.post("/api/ai/text", json={"action": action, "text": text})
+        assert res.status_code == 200
+        assert res.json() == {"ok": True, "action": action, "text": text, "result": f"{action} 的结果"}
+    assert sorted(call[0] for call in fake.calls) == ["explain", "translate"]
+    # 同样的请求再来一次，命中缓存
+    client.post("/api/ai/text", json={"action": "translate", "text": text})
+    assert len(fake.calls) == 2
+
+
+def test_ai_not_configured(monkeypatch):
+    posts = []
+    monkeypatch.setattr(english_buddy.llm, "api_key", lambda: "")
+    monkeypatch.setattr(english_buddy.llm.requests, "post", lambda *a, **k: posts.append(a))
+    res = client.post("/api/ai/word", json={"word": "uncachedword"})
+    assert res.status_code == 503 and res.json() == {"error": "model not configured"}
+    assert posts == []                                 # 没有配置密钥时不发出请求
+
+
+def test_ai_model_error(monkeypatch):
+    def fail(action, text):
+        raise llm.ModelError("model unavailable")
+    monkeypatch.setattr(english_buddy.llm, "handle_text", fail)
+    res = client.post("/api/ai/text", json={"action": "translate", "text": "Hello there."})
+    assert res.status_code == 503 and res.json() == {"error": "model unavailable"}
+    # 模型出错不影响其他接口
+    assert client.get("/api/state").status_code == 200
+
+
+def test_ai_bad_request_never_calls_model(monkeypatch):
+    fake = _counting(lambda word: {"head": word})
+    monkeypatch.setattr(english_buddy.llm, "explain_word", fake)
+    monkeypatch.setattr(english_buddy.llm, "handle_text", fake)
+    long_text = "a" * 2001
+    for route, body in (
+        ("/api/ai/word", {"word": "not a word!"}),
+        ("/api/ai/word", {"word": ""}),
+        ("/api/ai/word", {}),
+        ("/api/ai/text", {"action": "translate", "text": ""}),
+        ("/api/ai/text", {"action": "rewrite", "text": "hello"}),
+        ("/api/ai/text", {"action": "translate", "text": long_text}),
+    ):
+        res = client.post(route, json=body)
+        assert res.status_code == 500, (route, body)
+        assert res.json()["error"] in ("bad request", "'word'"), (route, body)
+    assert fake.calls == []

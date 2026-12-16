@@ -19,7 +19,9 @@ HTTP 接口在 api.py。
 """
 
 import csv
+import hashlib
 import io
+import json
 import os
 import random
 import re
@@ -28,10 +30,11 @@ import threading
 import time
 import urllib.parse
 import urllib.request
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from html.parser import HTMLParser
 
 import db
+import llm
 
 PORT = 8777
 
@@ -960,6 +963,66 @@ def lookup_word(form):
             break
     return {"found": True, "head": w["head"], "phonetic": w["phonetic"], "pos": w["pos"],
             "meaning": w["meaning"], "examples": examples}
+
+
+# --------------------------------------------------------------------------
+# 模型功能：词库里没有的词和选中的文字交给模型处理
+# --------------------------------------------------------------------------
+_WORD_SHAPE = re.compile(r"[a-z][a-z'\- ]{0,39}")     # 字母、撇号、连字符，可以带空格（短语）
+TEXT_ACTIONS = ("translate", "explain", "summarize")
+MAX_TEXT_LEN = 2000
+
+
+def _bad_request():
+    return ValueError("bad request")
+
+
+def _answer_key(text) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _cached(kind, key):
+    hit = db.get_model_answer(kind, key)
+    return None if hit is None else json.loads(hit["result"])
+
+
+def _remember(kind, key, text, result) -> dict:
+    # 调用模型时没有打开的事务；这里用一个新事务写入答案
+    row = db.add_model_answer(kind, key, text, llm.model_name(),
+                             json.dumps(result, ensure_ascii=False), datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    return json.loads(row["result"])
+
+
+def explain_word(word):
+    """让模型解释一个词库里没有的词。输入不合法时抛出 ValueError；模型不可用时抛出 llm.ModelError。"""
+    w = (word or "").strip().lower()
+    if not _WORD_SHAPE.fullmatch(w):
+        raise _bad_request()
+    key = _answer_key(w)
+    hit = _cached("word", key)
+    if hit is not None:
+        return hit
+    answer = llm.explain_word(w)                  # 事务外调用模型
+    if answer is None:
+        result = {"found": False, "form": w}
+    else:
+        result = {"found": True, **answer, "source": "model"}
+    return _remember("word", key, w, result)
+
+
+def ask_text(action, text):
+    """让模型处理一段选中的文字。输入不合法时抛出 ValueError；模型不可用时抛出 llm.ModelError。"""
+    if action not in TEXT_ACTIONS:
+        raise _bad_request()
+    t = (text or "").strip()
+    if not t or len(t) > MAX_TEXT_LEN:
+        raise _bad_request()
+    key = _answer_key(t)
+    hit = _cached(action, key)
+    if hit is not None:
+        return hit
+    result = {"ok": True, "action": action, "text": t, "result": llm.handle_text(action, t)}  # 事务外调用模型
+    return _remember(action, key, t, result)
 
 
 def set_favorite(article_id, favorite) -> bool:

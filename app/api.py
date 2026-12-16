@@ -20,6 +20,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 import db
 import english_buddy as buddy
+import llm
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # 仓库根目录
 PROTOTYPE_DIR = os.path.join(ROOT, "prototype")
@@ -81,6 +82,15 @@ class AnswerIn(BaseModel):
 
 class FavoriteIn(BaseModel):
     favorite: bool
+
+
+class AIWordIn(BaseModel):
+    word: str
+
+
+class AITextIn(BaseModel):
+    action: str
+    text: str
 
 
 # ---------- 词库 ----------
@@ -171,6 +181,27 @@ def post_due_today(word_id: int):
 @app.get("/api/word/{form}")
 def get_word(form: str):
     return buddy.lookup_word(form)
+
+
+# ---------- 模型：解释词库里没有的词、处理选中的文字 ----------
+@app.post("/api/ai/word")
+def post_ai_word(body: AIWordIn):
+    try:
+        return buddy.explain_word(body.word)
+    except llm.ModelError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except ValueError:
+        raise HTTPException(status_code=500, detail="bad request")
+
+
+@app.post("/api/ai/text")
+def post_ai_text(body: AITextIn):
+    try:
+        return buddy.ask_text(body.action, body.text)
+    except llm.ModelError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except ValueError:
+        raise HTTPException(status_code=500, detail="bad request")
 
 
 # ---------- 文章收藏、清空推荐、再次推荐 ----------
