@@ -96,11 +96,13 @@ score = 3.2 × 覆盖率 + 1.6 × 兴趣匹配 + 1.2 × 难度适配 + 0.6 × �
 
 ## 4. 换真实词库（关键一步）
 
-内置 61 个词只够看流程。词库文件用 [ECDICT](https://github.com/skywind3000/ECDICT) 仓库里的 `ecdict.csv`（约 77 万条，MIT，© Linwei），放在仓库外面再导入：
+内置 61 个词只够看流程。五本考试词表在仓库的 `data/exam-vocabulary.csv`（来自 [ECDICT](https://github.com/skywind3000/ECDICT)，MIT，© Linwei）。在 `app/` 下执行：
 
 ```bash
-python english_buddy.py ingest /path/to/ecdict.csv ecdict-1.0.28
+python english_buddy.py ingest ../data/exam-vocabulary.csv ecdict-exam
 ```
+
+完整的 `ecdict.csv`（约 77 万条）也可以用同一条命令导入，那个文件不放进仓库。
 
 考试标签从 CSV 的 `tag` 读取。`cet4`、`cet6`、`ielts`、`toefl` 原样保存，考研的 `ky` 记为 `kaoyan`。没有这五个标签的行不入库。已有词头会合并释义和标签，已有的学习记录保留。不写入 `frq`、柯林斯星级和牛津标记。
 

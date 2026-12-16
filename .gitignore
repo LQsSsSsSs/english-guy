@@ -8,8 +8,9 @@ __pycache__/
 app/*.db
 *.db-journal
 
-# 词库原文件不进仓库
-/data/
+# 完整 ECDICT 原文件不进仓库（约 66MB，且大部分行没有考试标签）
+/data/*
+!/data/exam-vocabulary.csv
 
 # 依赖
 node_modules/

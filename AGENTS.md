@@ -57,7 +57,7 @@ python3 -m pip install -r requirements.txt
 cd app && python3 english_buddy.py
 
 # 导入 ECDICT 的 csv（考试标签在文件的 tag 字段里；可选的第二个参数是版本说明）
-cd app && python3 english_buddy.py ingest <ecdict.csv 的路径> [版本说明]
+cd app && python3 english_buddy.py ingest ../data/exam-vocabulary.csv [版本说明]
 
 # 运行接口测试（使用临时数据库，不碰 app/english_buddy.db）
 cd app && python3 -m pytest

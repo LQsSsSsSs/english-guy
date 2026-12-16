@@ -10,7 +10,7 @@ AI for English Learning
 
 | 功能 | 状态 |
 |---|---|
-| 按考试分类的词表（四级、六级、考研、雅思、托福） | 导入命令已支持 ECDICT；未执行导入时仍是 61 个示例词。仓库不含词库文件 |
+| 按考试分类的词表（四级、六级、考研、雅思、托福） | 仓库内带有考试词表 `data/exam-vocabulary.csv`，导入后写入数据库 |
 | 间隔重复背单词 | 已完成，使用简化版算法 |
 | 根据近期所学单词推荐文章 | 已完成，目前只有 3 篇示例文章 |
 | 读完文章后出题 | 已完成，题目由规则生成 |
@@ -77,10 +77,10 @@ cd app && python3 -m pytest
 | ECDICT | 主词库，提供考试标签、词形变化 | MIT |
 | word-atlas | 补充等级、话题、例句 | CC BY 4.0，使用时需要署名 |
 
-仓库目前不包含任何词库数据。把 [ECDICT](https://github.com/skywind3000/ECDICT) 的 `ecdict.csv` 放在仓库外，然后在 `app/` 下执行：
+仓库里的 `data/exam-vocabulary.csv` 是从 [ECDICT](https://github.com/skywind3000/ECDICT) 抽出的五本考试词表（四级、六级、考研、雅思、托福）。完整的 `ecdict.csv` 大约 66MB，且大部分行没有考试标签，不放进仓库。在 `app/` 下执行：
 
 ```bash
-python english_buddy.py ingest <ecdict.csv 的路径> [版本说明]
+python english_buddy.py ingest ../data/exam-vocabulary.csv ecdict-exam
 ```
 
 考试标签从 CSV 的 `tag` 字段读取（考研标签 `ky` 记为 `kaoyan`）。词条使用 ECDICT 的 MIT 许可，© Linwei。不导入 `frq`、柯林斯星级和牛津标记。word-atlas 仍只作为后续补充，这次不导入。
