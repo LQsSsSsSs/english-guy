@@ -2,24 +2,24 @@
 
 ## 1. 数据库：新增三张表
 
-- [ ] 1.1 在 `app/db/models.py` 末尾追加「保存的练习题」「文章状态」「用户附加设置」三张表并导出，启动服务后确认三张表已自动创建，原有的表没有变化
-- [ ] 1.2 在 `app/db/queries.py` 末尾追加这些读写操作：保存和读取一套练习题、写入答题记录、把一个词的到期时间改为今天、读改文章的收藏和略过状态、取消全部略过、读写来源比例，并用 `python3 -c` 逐个在临时数据库上调用确认可用
+- [x] 1.1 在 `app/db/models.py` 末尾追加「保存的练习题」「文章状态」「用户附加设置」三张表并导出，启动服务后确认三张表已自动创建，原有的表没有变化
+- [x] 1.2 在 `app/db/queries.py` 末尾追加这些读写操作：保存和读取一套练习题、写入答题记录、把一个词的到期时间改为今天、读改文章的收藏和略过状态、取消全部略过、读写来源比例，并用 `python3 -c` 逐个在临时数据库上调用确认可用
 
 ## 2. 练习题：保存、判分、放回队列
 
-- [ ] 2.1 让 `GET /api/article/{id}/exercises` 返回当前已保存的一套题（没有就生成并保存），新增 `POST /api/article/{id}/exercises` 生成新的一套，返回内容带 `set_id` 和 `eid`、不含答案，在 `app/tests/test_api.py` 里确认连续两次 GET 返回同一套题、POST 之后换成新的一套、任何题里没有 `answer` 字段
-- [ ] 2.3 新增 `POST /api/exercise/answer`，按保存的题判分并写入答题记录，测试覆盖答对、答错、重复提交、题目不存在四种情况并确认通过
-- [ ] 2.4 新增 `POST /api/word/{word_id}/due-today`，测试确认一个新词和一个已学过的词在调用后都出现在 `GET /api/deck` 里，已学过的词稳定度不变
+- [x] 2.1 让 `GET /api/article/{id}/exercises` 返回当前已保存的一套题（没有就生成并保存），新增 `POST /api/article/{id}/exercises` 生成新的一套，返回内容带 `set_id` 和 `eid`、不含答案，在 `app/tests/test_api.py` 里确认连续两次 GET 返回同一套题、POST 之后换成新的一套、任何题里没有 `answer` 字段
+- [x] 2.3 新增 `POST /api/exercise/answer`，按保存的题判分并写入答题记录，测试覆盖答对、答错、重复提交、题目不存在四种情况并确认通过
+- [x] 2.4 新增 `POST /api/word/{word_id}/due-today`，测试确认一个新词和一个已学过的词在调用后都出现在 `GET /api/deck` 里，已学过的词稳定度不变
 
 ## 3. 查词
 
-- [ ] 3.1 新增 `GET /api/word/{form}`，按原形查词库并从已保存的文章里取最多三句例句，测试覆盖已收录的词（含变形）、未收录的词、没有例句三种情况并确认通过
+- [x] 3.1 新增 `GET /api/word/{form}`，按原形查词库并从已保存的文章里取最多三句例句，测试覆盖已收录的词（含变形）、未收录的词、没有例句三种情况并确认通过
 
 ## 4. 收藏、清空、再次推荐、来源比例
 
-- [ ] 4.1 新增 `POST /api/article/{id}/favorite`，并让 `GET /api/articles` 每篇文章带上 `favorite`，测试覆盖收藏、取消收藏、文章不存在并确认通过
-- [ ] 4.2 新增 `POST /api/articles/skip` 和 `POST /api/articles/restore`，让 `GET /api/articles` 不返回已略过的文章、已收藏的排最前，测试覆盖清空后只剩收藏、再次推荐后全部恢复并确认通过
-- [ ] 4.3 让 `POST /api/profile` 接受 `gen_ratio`，`GET /api/state` 返回 `gen_ratio`，测试覆盖保存、默认值、非法取值并确认通过
+- [x] 4.1 新增 `POST /api/article/{id}/favorite`，并让 `GET /api/articles` 每篇文章带上 `favorite`，测试覆盖收藏、取消收藏、文章不存在并确认通过
+- [x] 4.2 新增 `POST /api/articles/skip` 和 `POST /api/articles/restore`，让 `GET /api/articles` 不返回已略过的文章、已收藏的排最前，测试覆盖清空后只剩收藏、再次推荐后全部恢复并确认通过
+- [x] 4.3 让 `POST /api/profile` 接受 `gen_ratio`，`GET /api/state` 返回 `gen_ratio`，测试覆盖保存、默认值、非法取值并确认通过
 
 ## 5. 原型：练习区
 
