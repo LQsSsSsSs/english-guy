@@ -41,3 +41,29 @@ __all__ = [
     "save_review", "seed_if_empty", "update_profile", "user_word", "word_by_head",
     "word_forms", "words_by_heads",
 ]
+
+from .models import ArticleStatus, SavedExerciseSet, UserSetting
+from .queries import (
+    add_answer_log,
+    answered_choices,
+    article_statuses,
+    articles_with_text,
+    exercise_set_by_id,
+    get_setting,
+    latest_exercise_set,
+    restore_articles,
+    save_exercise_set,
+    set_article_favorite,
+    set_due_today,
+    set_setting,
+    skip_articles,
+    word_by_id,
+)
+
+__all__ += [
+    "ArticleStatus", "SavedExerciseSet", "UserSetting",
+    "add_answer_log", "answered_choices", "article_statuses", "articles_with_text",
+    "exercise_set_by_id", "get_setting", "latest_exercise_set", "restore_articles",
+    "save_exercise_set", "set_article_favorite", "set_due_today", "set_setting",
+    "skip_articles", "word_by_id",
+]
