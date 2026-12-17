@@ -219,7 +219,11 @@
   function runModel(action, text) {
     var title = modalTitle(MODEL_NAMES[action]);
     openModal(title + '<div style="color:var(--text-sub)">生成中…</div>');
+    state.modelWaiting = true;                   // 等待期间三个模型按钮都不可点击
+    document.dispatchEvent(new Event("selectionchange"));
     window.API.askModel(action, text).then(function (res) {
+      state.modelWaiting = false;
+      document.dispatchEvent(new Event("selectionchange"));
       var body = document.getElementById("word-modal-body");
       if (!body) return;
       if (res.code === 0 && res.data && res.data.result) {
@@ -274,11 +278,12 @@
       if (!body || !selected || !sel.rangeCount) { bar.hidden = true; return; }
       var range = sel.getRangeAt(0);
       if (!body.contains(range.commonAncestorContainer)) { bar.hidden = true; return; }
-      // 三个模型按钮：演示模式不可用；选中的文字太长时不请求模型
+      // 三个模型按钮：演示模式不可用；选中的文字太长时不请求模型；等待模型返回时都不可点击
       var tooLong = selected.length > window.API.MODEL_MAX_TEXT;
+      var waiting = !!state.modelWaiting;
       bar.querySelectorAll("button[data-model]").forEach(function (b) {
-        b.disabled = modelOff || tooLong;
-        b.title = modelOff ? "演示模式下不可用" : (tooLong ? "选中的文字太长，请少选一些" : modelTips[b.dataset.act]);
+        b.disabled = modelOff || waiting || tooLong;
+        b.title = modelOff ? "演示模式下不可用" : (waiting ? "生成中…" : (tooLong ? "选中的文字太长，请少选一些" : modelTips[b.dataset.act]));
       });
       var rect = range.getBoundingClientRect();
       bar.hidden = false;
